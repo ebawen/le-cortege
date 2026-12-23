@@ -67,7 +67,7 @@ Manifests versionnés dans le dépôt `ebawen/gitops` :
 - `apps/cortege/kustomization.yaml` : ressources + `configMapGenerator` de `main.py` (un hash de ConfigMap unique est régénéré à chaque modification du serveur pour forcer le rollout).
 - `bootstrap/cortege/appproject.yaml` et `bootstrap/cortege/application.yaml` (référencés dans `bootstrap/kustomization.yaml`) : AppProject et Application Argo `cortege` avec synchronisation automatique (`prune: false`, `selfHeal: true`, `ServerSideApply=true`).
 
-Après push sur `main` de `ebawen/gitops`, Argo CD synchronise l'application. Vérifications :
+Après push sur `main` de `ebawen/gitops`, Argo CD synchronise l'application. Sur ce cluster, chaque AppProject nécessite aussi son **secret de dépôt Git scopé par projet** (`project` dans `data`, `sshPrivateKey` pour `git@github.com:ebawen/gitops.git`), créé hors Git (comme `repo-ebawen-gitops-laboucle`) : sans lui, Argo tente un agent SSH et échoue avec `SSH agent requested but SSH_AUTH_SOCK not-specified` (statut `Unknown`). Vérifications :
 
 ```bash
 sudo -n k3s kubectl -n argocd get application cortege
