@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>La Boucle : Le Cortège</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23e6ff00%22/><text x=%226%22 y=%2223%22 font-size=%2220%22 font-family=%22Arial%22 font-weight=%22bold%22>LB</text></svg>">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.__BUILD_HASH__.css">
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -169,9 +169,9 @@
   <div id="screen-options" class="screen overlay-screen hidden">
     <div class="panel-card">
       <h2>Options</h2>
-      <label class="opt-row">Volume général <input type="range" id="opt-master" min="0" max="1" step="0.05" value="0.9"></label>
-      <label class="opt-row">Voix <input type="range" id="opt-voice" min="0" max="1" step="0.05" value="1"></label>
-      <label class="opt-row">Musiques & chants <input type="range" id="opt-music" min="0" max="1" step="0.05" value="0.8"></label>
+      <label class="opt-row opt-sound">Volume général <span class="opt-val" id="val-master">90%</span><input type="range" id="opt-master" min="0" max="1" step="0.05" value="0.9"></label>
+      <label class="opt-row opt-sound">Voix <span class="opt-val" id="val-voice">100%</span><input type="range" id="opt-voice" min="0" max="1" step="0.05" value="1"></label>
+      <label class="opt-row opt-sound">Musiques & chants <span class="opt-val" id="val-music">80%</span><input type="range" id="opt-music" min="0" max="1" step="0.05" value="0.8"></label>
       <label class="opt-row">Sensibilité souris <input type="range" id="opt-sens" min="0.3" max="2.2" step="0.1" value="1"></label>
       <label class="opt-row chk">Ombres portées <input type="checkbox" id="opt-shadows" checked></label>
       <div class="controls-recap">

@@ -22,7 +22,7 @@ fs.renameSync(path.join(dist, 'app.js'), path.join(dist, 'app.' + hash + '.js'))
 
 // 2. HTML + styles + assets statiques
 const tpl = fs.readFileSync('index.template.html', 'utf8');
-fs.writeFileSync(path.join(dist, 'index.html'), tpl.replace('__BUILD_HASH__', hash).replace('app.js?v=', 'app.' + hash + '.js?v='));
+fs.writeFileSync(path.join(dist, 'index.html'), tpl.replace(/__BUILD_HASH__/g, hash).replace('app.js?v=', 'app.' + hash + '.js?v='));
 
 function copyDir(src, dst) {
   if (!fs.existsSync(src)) return;
@@ -34,6 +34,7 @@ function copyDir(src, dst) {
   }
 }
 copyDir('public', dist);
+fs.renameSync(path.join(dist, 'styles.css'), path.join(dist, 'styles.' + hash + '.css'));
 
 // Crédits & licences aussi dans /CREDITS.txt
 fs.writeFileSync(path.join(dist, 'CREDITS.txt'), fs.readFileSync('CREDITS.txt', 'utf8'));

@@ -38,9 +38,9 @@ export class UIManager {
     e('btn-bandage').onclick = () => this.cb.onUse && this.cb.onUse('bandage');
     e('btn-barricade').onclick = () => this.cb.onUse && this.cb.onUse('barricade');
 
-    e('opt-master').oninput = (ev) => this.cb.onOptionChange && this.cb.onOptionChange('master', parseFloat(ev.target.value));
-    e('opt-voice').oninput = (ev) => this.cb.onOptionChange && this.cb.onOptionChange('voice', parseFloat(ev.target.value));
-    e('opt-music').oninput = (ev) => this.cb.onOptionChange && this.cb.onOptionChange('music', parseFloat(ev.target.value));
+    e('opt-master').oninput = (ev) => { const lbl = document.getElementById('val-master'); if (lbl) lbl.textContent = Math.round(parseFloat(ev.target.value) * 100) + '%'; this.cb.onOptionChange && this.cb.onOptionChange('master', parseFloat(ev.target.value)); };
+    e('opt-voice').oninput = (ev) => { const lbl = document.getElementById('val-voice'); if (lbl) lbl.textContent = Math.round(parseFloat(ev.target.value) * 100) + '%'; this.cb.onOptionChange && this.cb.onOptionChange('voice', parseFloat(ev.target.value)); };
+    e('opt-music').oninput = (ev) => { const lbl = document.getElementById('val-music'); if (lbl) lbl.textContent = Math.round(parseFloat(ev.target.value) * 100) + '%'; this.cb.onOptionChange && this.cb.onOptionChange('music', parseFloat(ev.target.value)); };
     e('opt-sens').oninput = (ev) => this.cb.onOptionChange && this.cb.onOptionChange('sens', parseFloat(ev.target.value));
     e('opt-shadows').onchange = (ev) => this.cb.onOptionChange && this.cb.onOptionChange('shadows', ev.target.checked);
   }
