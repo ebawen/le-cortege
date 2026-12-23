@@ -1,0 +1,20 @@
+LA BOUCLE : LE CORTÈGE — Crédits et licences
+=============================================
+Œuvre de fiction parodique. Public 18+.
+
+Voix off, répliques des personnages, chansons partisanes, musiques et effets sonores :
+générés avec ElevenLabs, fichiers MP3 pré-générés servis localement (aucun appel API en temps réel).
+
+Personnages 3D (modèles et animations) : Microsoft Rocketbox
+- Copyright © 2020 Microsoft. Sous licence MIT.
+- Bibliothèque d'intégration Three.js : rocketbox-threejs (Bassem Chagra, licence MIT).
+- Le texte complet de la licence Rocketbox figure dans avatars/LICENSE-ROCKETBOX.md.
+
+Moteur de rendu : Three.js — licence MIT (Copyright © 2010-2024 three.js authors).
+
+Maquette urbaine de La Boucle (Besançon) : données © contributeurs OpenStreetMap,
+licence ODbL 1.0. Relevés et repères géographiques réels des rues de Besançon.
+
+Textures de surface (pierre, enduit, toitures, pavés) : Poly Haven, licence CC0.
+
+Serveur de déploiement : Python 3.12 (licence PSF).

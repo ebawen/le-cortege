@@ -1,0 +1,567 @@
+import * as THREE from 'three';
+import { Nav } from './nav.js';
+import { AudioManager } from './audio.js';
+import { World } from './world.js';
+import { CharacterSystem, TARGET_H } from './characters.js';
+import { Simulation, PROJ_TYPES, CHOICES_DATA } from './sim.js';
+import { UIManager } from './ui.js';
+
+const BASE_FOV = 66; // degrés (avec masque : -30 % = 46,2°)
+
+class GameApp {
+  constructor() {
+    this.mode = 'loader'; // loader | title | options | credits | transition | play | pause | gameover | ending
+    this.sessionActive = false;
+    this.currentLevel = 1;
+    this.keys = new Set();
+    this.camYaw = 0;
+    this.camPitch = 0.22;
+    this.camDist = 14.5;
+    this.sens = 1;
+    this.pointerLocked = false;
+    this.dragging = false;
+    this.dragStart = { x: 0, y: 0, t: 0 };
+    this.dragMoved = 0;
+    this._lockTime = 0;
+    this.qteDummy = new THREE.Vector3();
+
+    const canvas = document.getElementById('game-canvas');
+    this.canvas = canvas;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer = renderer;
+    try {
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const rname = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+      this.softwareGL = /SwiftShader|llvmpipe|Software/i.test(rname);
+    } catch (e) { this.softwareGL = false; }
+    if (this.softwareGL) { renderer.shadowMap.enabled = false; renderer.setPixelRatio(1); }
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 0.4, 3000);
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    this.audio = new AudioManager();
+    this.clock = performance.now();
+    this._boot();
+  }
+
+  async _boot() {
+    this.ui = new UIManager({
+      onPlay: () => { this.audio.unlock(); this.startNewGame(); },
+      onContinue: () => this.continueFromTransition(),
+      onOptions: () => this.openOptions(),
+      onCredits: () => { this.audio.unlock(); this.openCredits(); },
+      onBackOptions: (prev) => this.closeOptions(prev),
+      onBackCredits: () => { this.mode = 'title'; this.ui.show('title'); this._titleVoiceIfNeeded(); },
+      onResume: () => this.resumeGame(),
+      onQuit: () => this.quitToTitle(),
+      onCheckpoint: () => this.resumeCheckpoint(),
+      onReplay: () => this.startNewGame(),
+      onChoose: (opt) => this.applyChoice(opt),
+      onSelectProj: (type) => { this.sim.state.selectedProj = type; },
+      onUse: (what) => this.useQuickItem(what),
+      onOptionChange: (key, val) => this.applyOption(key, val),
+    });
+
+    const [gameData, navBuf, routes, dlg] = await Promise.all([
+      fetch('data/game_data.json').then(r => r.json()),
+      fetch('data/nav.bin').then(r => r.arrayBuffer()),
+      fetch('data/routes.json').then(r => r.json()),
+      this.audio.load(''),
+    ]);
+    this.nav = new Nav(gameData, navBuf);
+    this.routes = routes;
+
+    this.ui.setProgress(18, 'Chargement de La Boucle…');
+    this.world = new World(this.scene, this.renderer, this.nav);
+    await this.world.load();
+
+    this.ui.setProgress(58, 'Chargement des personnages…');
+    this.chars = new CharacterSystem(this.scene, this.nav);
+    await this.chars.load((done, total) => {
+      this.ui.setProgress(58 + Math.round(done / total * 38), `Chargement des personnages… ${done}/${total}`);
+    });
+
+    this.sim = new Simulation({ nav: this.nav, data: this.audio.data, routes, audio: this.audio, world: this.world });
+    this.sim.hooks.onLevelComplete = (n) => this.onLevelComplete(n);
+    this.sim.hooks.onGameOver = (why) => this.onGameOver(why);
+    this.sim.hooks.onChoiceOpen = (ch) => this.onChoiceOpen(ch);
+    this.sim.hooks.onEnding = (e) => this.onEnding(e);
+
+    // Placer Sacha en démo sur la Place de la Révolution pour l'écran titre
+    this.sim.startLevel(1);
+    this._placeForTitleBackdrop();
+
+    this._wireInputs();
+    this.audio.onSubtitle = (text) => {
+      // Sur les écrans de transition/fin, le sous-titre reste lisible en bas aussi
+      if (this.mode === 'transition') this.ui.setTransitionBody(text);
+    };
+
+    this.ready = true;
+    window.__CORTEGE = this._exposeAPI();
+    this.ui.show('title');
+    this.mode = 'title';
+    // Voix off de titre dès le premier clic sur l'écran titre (autoplay policy)
+    this.ui.el('screen-title').addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#btn-play')) this._titleVoiceIfNeeded(); });
+
+    this._loop();
+  }
+
+  _titleVoiceIfNeeded() {
+    if (this._titleVoicePlayed) return;
+    this._titleVoicePlayed = true;
+    this.audio.speak('narr_titre');
+  }
+
+  _placeForTitleBackdrop() {
+    this._placeAtSafeTitle(-292, -510);
+    for (let i = 0; i < this.sim.allies.length; i++) {
+      const a = this.sim.allies[i];
+      const ang = a.offA, r = 6 + (i % 5) * 4;
+      a.x = -295 + Math.cos(ang) * r; a.z = -515 + Math.sin(ang) * r; a.speed = 0;
+    }
+    for (const c of this.sim.crs) { c.x = -295; c.z = -445; c.active = false; }
+  }
+  _placeAtSafeTitle(x, z) { this.sim.player.x = x; this.sim.player.z = z; }
+
+  // Cible visée par le centre de l'écran projetée sur le sol
+  computeAimPoint(maxRange = 90) {
+    const cam = this.camera;
+    const o = cam.position.clone();
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).normalize();
+    let prevT = 2;
+    for (let t = 6; t < 260; t += 3) {
+      const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
+      if (y <= this.nav.groundY(x, z) + 0.5) {
+        // Revenir à la distance préférée si plus loin que maxRange
+        let hitX = x, hitZ = z;
+        const px = this.sim.player.x, pz = this.sim.player.z;
+        const d = Math.hypot(hitX - px, hitZ - pz);
+        if (d > maxRange) {
+          const fx = dir.x / Math.max(1e-5, Math.hypot(dir.x, dir.z)), fz = dir.z / Math.max(1e-5, Math.hypot(dir.x, dir.z));
+          hitX = px + fx * maxRange; hitZ = pz + fz * maxRange;
+        }
+        return { x: hitX, z: hitZ };
+      }
+      prevT = t;
+    }
+    // Fallback : projection horizontale à 50 u devant Sacha
+    const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw);
+    return { x: this.sim.player.x + fx * 55, z: this.sim.player.z + fz * 55 };
+  }
+
+  _wireInputs() {
+    const canvas = this.canvas;
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    document.addEventListener('pointerlockchange', () => {
+      this.pointerLocked = document.pointerLockElement === canvas;
+      if (this.pointerLocked) this._lockTime = performance.now();
+      else if (this.mode === 'play' && performance.now() - this._lockTime > 900 && !this.sim.pendingChoice && !this.ui.isInventoryOpen() && !this._e2e) {
+        this.pauseGame();
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (this.mode !== 'play') return;
+      this.audio.unlock();
+      if (e.button === 2) {
+        this.sim.dodge();
+        return;
+      }
+      if (e.button === 0) {
+        this.dragging = true; this.dragMoved = 0;
+        this.dragStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+        if (!this.pointerLocked && !this._e2e) {
+          try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (e.button !== 0 || !this.dragging) return;
+      this.dragging = false;
+      if (this.mode === 'play' && !this.sim.pendingChoice && this.dragMoved < 9) {
+        const maxR = PROJ_TYPES[this.sim.state.selectedProj].range;
+        const aim = this.computeAimPoint(maxR);
+        this.sim.faceYaw(Math.atan2(aim.x - this.sim.player.x, aim.z - this.sim.player.z));
+        this.sim.throwProjectile(this.sim.state.selectedProj, aim.x, aim.z);
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (this.mode !== 'play') return;
+      if (this.pointerLocked) {
+        this.camYaw -= (e.movementX || 0) * 0.0023 * this.sens;
+        this.camPitch = Math.max(-0.22, Math.min(0.92, this.camPitch + (e.movementY || 0) * 0.002 * this.sens));
+      } else if (this.dragging) {
+        const dx = e.clientX - this.dragStart.x, dy = e.clientY - this.dragStart.y;
+        this.dragMoved = Math.max(this.dragMoved, Math.hypot(dx, dy));
+        if (this._lastMove) {
+          this.camYaw -= (e.clientX - this._lastMove.x) * 0.0045 * this.sens;
+          this.camPitch = Math.max(-0.22, Math.min(0.92, this.camPitch + (e.clientY - this._lastMove.y) * 0.0035 * this.sens));
+        }
+        this._lastMove = { x: e.clientX, y: e.clientY };
+      }
+      if (!this.dragging) this._lastMove = null;
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      if (this.mode !== 'play') return;
+      this.camDist = Math.max(9, Math.min(26, this.camDist + Math.sign(e.deltaY) * 1.4));
+      e.preventDefault();
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      if (this.mode === 'transition' && e.code === 'Enter') { this.continueFromTransition(); return; }
+
+      if (e.code === 'Tab') {
+        if (this.mode === 'play') { e.preventDefault(); this.toggleInventory(); }
+        return;
+      }
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        this.handleEscape();
+        return;
+      }
+      if (this.mode !== 'play' || e.repeat) return;
+
+      // Choix moraux via 1 / 2
+      if (this.sim.pendingChoice && (e.code === 'Digit1' || e.code === 'Numpad1')) { this.applyChoice('A'); return; }
+      if (this.sim.pendingChoice && (e.code === 'Digit2' || e.code === 'Numpad2')) { this.applyChoice('B'); return; }
+      if (this.sim.pendingChoice) return;
+
+      switch (e.code) {
+        case 'Space': e.preventDefault(); this.sim.qteKey(); break;
+        case 'KeyE': this.sim.interact(); break;
+        case 'KeyG': this.sim.toggleMask(); break;
+        case 'KeyX': this.sim.useSerum(); break;
+        case 'KeyR': this.sim.useBandage(); break;
+        case 'KeyB': this.sim.buildBarricade(); break;
+        case 'Digit3': this.sim.state.selectedProj = 'mortar'; break;
+        case 'Digit4': this.sim.state.selectedProj = 'stone'; break;
+        case 'Digit5': this.sim.state.selectedProj = 'bottle'; break;
+        case 'Digit6': this.sim.state.selectedProj = 'bin'; break;
+      }
+    });
+    window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
+    window.addEventListener('blur', () => { this.keys.clear(); });
+  }
+
+  toggleInventory() {
+    if (this.ui.isInventoryOpen()) { this.ui.closeInventory(); }
+    else { this.ui.openInventory(this.sim); this.audio.sfx('radio', 0.35); }
+  }
+
+  handleEscape() {
+    if (this.ui.isInventoryOpen()) { this.ui.closeInventory(); return; }
+    if (this.mode === 'play') this.pauseGame();
+    else if (this.mode === 'pause') this.resumeGame();
+    else if (this.mode === 'options') this.closeOptions(this.ui.prevScreen);
+    else if (this.mode === 'credits') { this.mode = 'title'; this.ui.show('title'); }
+  }
+
+  pauseGame() {
+    if (this.mode !== 'play') return;
+    this.mode = 'pause'; this.sim.paused = true;
+    this.ui.show('pause');
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  resumeGame() {
+    if (this.mode !== 'pause') return;
+    this.mode = 'play'; this.sim.paused = false;
+    this.ui.show('play');
+    this._tryLockPointer();
+  }
+
+  openOptions() {
+    if (this.mode === 'play') { this.pauseGame(); }
+    this.mode = 'options';
+    this.ui.show('options');
+  }
+
+  closeOptions(prev) {
+    if (prev === 'pause') { this.mode = 'pause'; this.ui.show('pause'); }
+    else { this.mode = 'title'; this.ui.show('title'); this._titleVoiceIfNeeded(); }
+  }
+
+  openCredits() {
+    this.mode = 'credits';
+    this.ui.show('credits');
+  }
+
+  applyOption(key, val) {
+    if (key === 'sens') { this.sens = val; return; }
+    if (key === 'shadows') { this.renderer.shadowMap.enabled = !!val; return; }
+    this.audio.volumes[key] = val;
+    this.audio.setVolumes(this.audio.volumes);
+    if (this.audio.current) this.audio.current.audio.volume = this.audio.volumes.voice * this.audio.volumes.master;
+  }
+
+  useQuickItem(what) {
+    if (this.mode !== 'play') return;
+    if (what === 'mask') this.sim.toggleMask();
+    else if (what === 'serum') this.sim.useSerum();
+    else if (what === 'bandage') this.sim.useBandage();
+    else if (what === 'barricade') this.sim.buildBarricade();
+  }
+
+  _tryLockPointer() {
+    if (this._e2e) return;
+    try {
+      const p = this.canvas.requestPointerLock();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+
+  startNewGame() {
+    this.audio.unlock();
+    this.audio.stopAllVoices();
+    this.audio.stopMusic();
+    this.sim._resetState();
+    this.sim.state.inv = { mortar: 2, stone: 10, bottle: 3, bin: 1, serum: 1, bandage: 2 };
+    this.sessionActive = true;
+    this.openTransition(1);
+  }
+
+  openTransition(n) {
+    this.currentLevel = n;
+    this.mode = 'transition';
+    this.sim.paused = true;
+    this.ui.closeChoice();
+    this.ui.closeInventory();
+    const lv = this.audio.data.levels.find(l => l.n === n);
+    this.ui.showTransition(lv);
+    const entry = this.audio.byId.get(lv.transAudio);
+    const bodyText = entry ? entry.text : lv.transition;
+    this.ui.setTransitionBody(bodyText);
+    this.sim.startLevel(n); // le niveau est prêt derrière l'écran
+    this.sim.player.x = this.routes[n - 1].start[0]; this.sim.player.z = this.routes[n - 1].start[1];
+    this.camYaw = this._initialRouteYaw(n);
+    this.audio.playTransition(n, bodyText);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  _initialRouteYaw(n) {
+    const r = this.routes[n - 1];
+    const p0 = r.phases[0], s = r.start;
+    return Math.atan2(p0[0] - s[0], p0[1] - s[1]);
+  }
+
+  continueFromTransition() {
+    if (this.mode !== 'transition') return;
+    this.audio.stopAllVoices();
+    this.mode = 'play';
+    this.sim.paused = false;
+    this.sim.startLevel(this.currentLevel);
+    // Placer Sacha au point de départ du niveau (startLevel le fait déjà)
+    this.camYaw = this._initialRouteYaw(this.currentLevel);
+    this.ui.show('play');
+    this.sim.beginPlay();
+    this._tryLockPointer();
+  }
+
+  onLevelComplete(n) {
+    this.mode = 'transition_wait';
+    if (document.pointerLockElement) document.exitPointerLock();
+    setTimeout(() => {
+      if (this.sim.ended) return;
+      this.openTransition(n + 1);
+    }, 3200);
+  }
+
+  onGameOver(why) {
+    this.mode = 'gameover';
+    this.sim.paused = false; // laisse passer le sous-titre et la voix game over (sim.ended reste false, mais on fige via paused ?)
+    this.sim.paused = true;
+    this.ui.show('gameover');
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  resumeCheckpoint() {
+    this.audio.stopAllVoices();
+    this.ui.show('play');
+    this.mode = 'play';
+    this.sim.resumeCheckpoint();
+    this.sim.paused = false;
+    this.audio.playLevelMusic(this.currentLevel);
+    this._tryLockPointer();
+  }
+
+  onChoiceOpen(ch) {
+    if (this.mode !== 'play') return;
+    this.ui.openChoice(ch);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  applyChoice(opt) {
+    if (!this.sim.pendingChoice) return false;
+    const r = this.sim.choose(opt);
+    this.ui.closeChoice();
+    if (this.mode === 'play') this._tryLockPointer();
+    return r;
+  }
+
+  onEnding(ending) {
+    this.mode = 'ending';
+    this.sim.ended = true;
+    this.ui.closeChoice();
+    this.ui.showEnding(ending);
+    this.audio.playEnding(ending);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  quitToTitle() {
+    this.sessionActive = false;
+    this.mode = 'title';
+    this.sim.paused = true;
+    this.sim.ended = false;
+    this.audio.stopAllVoices();
+    this.audio.stopMusic();
+    this.ui.closeChoice(); this.ui.closeInventory();
+    this.ui.show('title');
+    this._placeForTitleBackdrop();
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  _updatePlayerMovement(dt) {
+    const s = this.sim;
+    if (this.mode !== 'play' || this.sim.pendingChoice || s.paused) return;
+    const f = (this.keys.has('KeyW') || this.keys.has('KeyZ') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
+    const r = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyQ') || this.keys.has('KeyA') ? 1 : 0);
+    // Repère caméra : forward = (sin(camYaw), cos(camYaw)), right = (cos(camYaw), -sin(camYaw)) ou (-cos? vérifions)
+    // Pour camYaw=0 : caméra regarde vers +Z (sin0=0, cos0=1). Droite de l'écran = +X quand on regarde vers +Z et Y haut ?
+    // En Three.js main gauche +X : si forward=(0,0,1), up=(0,1,0), alors right = cross(forward, up) = (-1,0,0) !
+    const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw);
+    const rx = -Math.cos(this.camYaw), rz = Math.sin(this.camYaw); // right = cross(forward, up)
+    const mx = fx * f + rx * r, mz = fz * f + rz * r;
+    const mag = Math.hypot(mx, mz);
+    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    s.applyMove(mx, mz, sprint, dt * s.timeScale);
+    if (mag > 0.01 && !this.pointerLocked && !this.dragging) {
+      // Orientation douce de la caméra derrière Sacha si on ne pilote pas la souris
+    }
+  }
+
+  _updateCamera(dt) {
+    if (this.mode === 'title' || this.mode === 'loader' || (this.mode === 'options' && this.ui.prevScreen === 'title')) {
+      // Vue aérienne douce sur la Place de la Révolution pendant le menu
+      const t = performance.now() * 0.00012;
+      const cx = -295, cz = -520, gy = this.nav.groundY(cx, cz);
+      this.camera.position.set(cx + Math.cos(t) * 68, gy + 34, cz + Math.sin(t) * 68);
+      this.camera.lookAt(cx, gy + 5, cz);
+      if (this.camera.fov !== BASE_FOV) { this.camera.fov = BASE_FOV; this.camera.updateProjectionMatrix(); }
+      return;
+    }
+    const ps = this.sim.player;
+    const gy = this.nav.groundY(ps.x, ps.z);
+    const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw);
+    const rx = -Math.cos(this.camYaw), rz = Math.sin(this.camYaw);
+    const ty = gy + 4.4;
+    const shoulder = 2.3;
+    const cx = ps.x - fx * this.camDist * Math.cos(this.camPitch) + rx * shoulder;
+    const cz = ps.z - fz * this.camDist * Math.cos(this.camPitch) + rz * shoulder;
+    const cy = ty + 3.2 + Math.sin(this.camPitch) * this.camDist * 1.15;
+
+    const safe = this.nav.cameraSafe(ps.x + rx * 1.2, ty, ps.z + rz * 1.2, cx, cy, cz);
+    // Lissage de position caméra
+    const k = Math.min(1, dt * 16);
+    this.camera.position.x += (safe.x - this.camera.position.x) * k;
+    this.camera.position.y += (safe.y - this.camera.position.y) * k;
+    this.camera.position.z += (safe.z - this.camera.position.z) * k;
+    const minY = this.nav.groundY(this.camera.position.x, this.camera.position.z) + 3.0;
+    if (this.camera.position.y < minY) this.camera.position.y = minY;
+
+    this.camera.lookAt(ps.x + fx * 14, ty + 0.5 - this.camPitch * 8, ps.z + fz * 14);
+    // Masque : champ de vision réduit de 30 %
+    const targetFov = this.sim.state.maskOn ? BASE_FOV * 0.7 : BASE_FOV;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) { this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 12); this.camera.updateProjectionMatrix(); }
+  }
+
+  _loop() {
+    if (window.__HALT_LOOP) return;
+    requestAnimationFrame(() => this._loop());
+    const now = performance.now();
+    const dtReal = Math.min(0.05, Math.max(0.001, (now - this.clock) / 1000));
+    this.clock = now;
+    this._step(dtReal);
+    this.renderFrame();
+  }
+
+  _step(dtReal) {
+    if (this.sim) {
+      this.sim.update(dtReal);
+      this._updatePlayerMovement(dtReal);
+      this._updateCamera(dtReal);
+      const dtAnim = Math.min(0.06, dtReal * Math.min(this.sim.timeScale || 1, 2.5));
+      this.chars.sync(this.sim, dtAnim, this.camera.position, this.audio, this.sim.time);
+      this.world.sync(this.sim, dtReal, this.camera);
+      if (this.mode === 'play' || this.mode === 'pause') this.ui.updateHUD(this.sim, this.camera, this.camYaw);
+    }
+  }
+
+  renderFrame() {
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  _exposeAPI() {
+    const self = this;
+    return {
+      get ready() { return !!self.ready; },
+      get mode() { return self.mode; },
+      sim: self.sim, audio: self.audio, ui: self.ui, chars: self.chars, world: self.world, camera: self.camera, nav: self.nav,
+      startNewGame: () => self.startNewGame(),
+      startLevelDirect(n) {
+        self.sessionActive = true; self.currentLevel = n;
+        self.audio.stopAllVoices();
+        self.sim.startLevel(n);
+        self.mode = 'play'; self.sim.paused = false;
+        self.ui.show('play');
+        self.sim.beginPlay();
+      },
+      continueTransition: () => self.continueFromTransition(),
+      setTimeScale(s) { self.sim.timeScale = s; },
+      setE2E(flag = true) { self._e2e = flag; },
+      teleportToObjective() {
+        const op = self.sim.objectivePoint;
+        const p = self.sim._safePoint(op.x + 3, op.z + 3);
+        self.sim.player.x = p.x; self.sim.player.z = p.z;
+      },
+      teleportNearGrille() {
+        self.sim.player.x = -407.5; self.sim.player.z = 246; self.sim.state.grilleReached = true;
+      },
+      completePhase() { self.sim.completeCurrentPhase(); },
+      choose(opt) { self.applyChoice(opt); },
+      pressKey(code) { window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); },
+      releaseKey(code) { window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); },
+      spawnGasAtPlayer() { self.sim.spawnGasZone(self.sim.player.x, self.sim.player.z); },
+      throwProjectile(type) {
+        const aim = self.computeAimPoint(PROJ_TYPES[type].range);
+        self.sim.faceYaw(Math.atan2(aim.x - self.sim.player.x, aim.z - self.sim.player.z));
+        return self.sim.throwProjectile(type, aim.x, aim.z);
+      },
+      rendererInfo: () => ({ calls: self.renderer.info.render.calls, triangles: self.renderer.info.render.triangles }),
+      softwareGL: () => self.softwareGL,
+      step(dt = 0.05, doRender = false) { self._step(dt); if (doRender) self.renderFrame(); },
+      renderOnce() { self.renderFrame(); },
+      modelsLoaded: () => Object.keys(self.chars.templates).length,
+    };
+  }
+}
+
+new GameApp();

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La Boucle : Le Cortège</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23e6ff00%22/><text x=%226%22 y=%2223%22 font-size=%2220%22 font-family=%22Arial%22 font-weight=%22bold%22>LB</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Vignette du masque à gaz (FOV -30 % + cadre optique sobre) -->
+  <div id="gas-mask-overlay" class="hidden"></div>
+  <div id="gas-breath-overlay" class="hidden"></div>
+  <div id="damage-flash"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="bar-row" title="Cortège">
+        <span class="bar-icon">👥</span>
+        <div class="bar-wrap"><div class="bar-label"><span>Cortège</span><span id="val-cortege">100</span></div><div class="bar-track"><div id="bar-cortege" class="bar-fill cortege-fill" style="width:80%"></div></div></div>
+      </div>
+      <div class="bar-row" title="Violence">
+        <span class="bar-icon">💥</span>
+        <div class="bar-wrap"><div class="bar-label"><span>Violence</span><span id="val-violence">10</span></div><div class="bar-track"><div id="bar-violence" class="bar-fill violence-fill" style="width:10%"></div></div></div>
+      </div>
+      <div class="bar-row small-bar" title="Santé">
+        <span class="bar-icon">✚</span>
+        <div class="bar-wrap"><div class="bar-label"><span>Santé</span><span id="val-sante">100</span></div><div class="bar-track thin"><div id="bar-sante" class="bar-fill sante-fill" style="width:100%"></div></div></div>
+      </div>
+      <div class="bar-row small-bar" title="Souffle">
+        <span class="bar-icon">◎</span>
+        <div class="bar-wrap"><div class="bar-label"><span>Souffle</span><span id="val-souffle">100</span></div><div class="bar-track thin"><div id="bar-souffle" class="bar-fill souffle-fill" style="width:100%"></div></div></div>
+      </div>
+      <div class="status-pills">
+        <span id="pill-mask" class="pill hidden">Masque</span>
+        <span id="pill-phase" class="pill phase-pill">Cordon</span>
+        <span class="pill wind-pill" title="Vent"><span id="wind-arrow">➤</span></span>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="bar-row" title="Solidarité">
+        <span class="bar-icon">🤝</span>
+        <div class="bar-wrap"><div class="bar-label"><span>Solidarité</span><span id="val-solidarite">60</span></div><div class="bar-track"><div id="bar-solidarite" class="bar-fill solidarite-fill" style="width:60%"></div></div></div>
+      </div>
+      <div class="bar-row" title="Réponse du préfet">
+        <span class="bar-icon">📞</span>
+        <div class="bar-wrap"><div class="bar-label"><span>Réponse</span><span id="val-reponse">0 %</span></div><div class="bar-track"><div id="bar-reponse" class="bar-fill reponse-fill" style="width:0%"></div></div></div>
+      </div>
+      <div class="level-tag" id="hud-level-tag">1 · Le cortège</div>
+    </div>
+
+    <div id="compass-obj" class="compass-marker hidden"><span class="diamond"></span><span id="compass-dist">0 m</span></div>
+    <div id="crosshair"><span></span></div>
+
+    <!-- QTE Cri de ralliement -->
+    <div id="qte-box" class="qte-box hidden">
+      <div class="qte-rings">
+        <div class="qte-target"></div>
+        <div id="qte-moving" class="qte-moving"></div>
+        <div class="qte-key">ESPACE</div>
+      </div>
+      <div class="qte-pips"><span id="qte-pip-0"></span><span id="qte-pip-1"></span><span id="qte-pip-2"></span></div>
+    </div>
+
+    <!-- Inventaire bas gauche -->
+    <div class="inv-box" id="inv-box">
+      <div class="inv-items">
+        <button class="inv-slot" data-proj="mortar" title="Mortier (touche 3)"><span class="inv-k">3</span><span class="inv-ico">🧨</span><span class="inv-n" id="inv-mortar">0</span></button>
+        <button class="inv-slot selected" data-proj="stone" title="Pavé (touche 4)"><span class="inv-k">4</span><span class="inv-ico">🪨</span><span class="inv-n" id="inv-stone">0</span></button>
+        <button class="inv-slot" data-proj="bottle" title="Bouteille incendiaire (touche 5)"><span class="inv-k">5</span><span class="inv-ico">🍾</span><span class="inv-n" id="inv-bottle">0</span></button>
+        <button class="inv-slot" data-proj="bin" title="Poubelle (touche 6)"><span class="inv-k">6</span><span class="inv-ico">🗑</span><span class="inv-n" id="inv-bin">0</span></button>
+      </div>
+      <div class="inv-items inv-second">
+        <button class="inv-mini" id="btn-mask" title="Masque à gaz (G)">😷<span id="inv-mask">Oui</span></button>
+        <button class="inv-mini" id="btn-serum" title="Sérum physiologique (X) : +30 souffle">💧<span id="inv-serum">0</span></button>
+        <button class="inv-mini" id="btn-bandage" title="Bandage (R) : +40 santé">🩹<span id="inv-bandage">0</span></button>
+        <button class="inv-mini" id="btn-barricade" title="Construire une barricade (B)">🚧</button>
+      </div>
+    </div>
+
+    <!-- Objectif bas droite -->
+    <div class="obj-box">
+      <div class="obj-head"><span id="obj-title">Objectif</span><span id="obj-step">1/5</span></div>
+      <div id="obj-text" class="obj-text">Tenir le cortège jusqu’à la place de la Révolution</div>
+      <div class="obj-bar-track"><div id="obj-bar-fill"></div></div>
+    </div>
+
+    <div id="reponse-flash" class="reponse-flash hidden">📞 0 %</div>
+  </div>
+
+  <!-- Sous-titres -->
+  <div id="subtitle-box" class="subtitle-box hidden">
+    <div id="subtitle-speaker" class="subtitle-speaker">Sacha</div>
+    <div id="subtitle-text" class="subtitle-text"></div>
+  </div>
+
+  <!-- Choix moral modal -->
+  <div id="choice-modal" class="modal-backdrop hidden">
+    <div class="choice-card">
+      <div class="choice-prompt" id="choice-prompt"></div>
+      <div class="choice-buttons">
+        <button id="choice-btn-a" class="btn choice-btn">Option 1</button>
+        <button id="choice-btn-b" class="btn choice-btn alt">Option 2</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventaire détaillé (Tab) -->
+  <div id="inv-modal" class="modal-backdrop hidden">
+    <div class="panel-card small-panel">
+      <h2>Inventaire</h2>
+      <div class="inv-detail" id="inv-detail"></div>
+      <p class="panel-note">Touche Tab ou Échap pour fermer.</p>
+      <button id="btn-close-inv" class="btn secondary">Fermer</button>
+    </div>
+  </div>
+
+  <!-- Écran de chargement -->
+  <div id="screen-loader" class="screen active">
+    <div class="title-box">
+      <h1 class="game-title">LA BOUCLE<span>LE CORTÈGE</span></h1>
+      <div class="loader-track"><div id="loader-fill"></div></div>
+      <div id="loader-pct" class="loader-pct">Chargement…</div>
+    </div>
+  </div>
+
+  <!-- Écran titre -->
+  <div id="screen-title" class="screen hidden">
+    <div class="title-vignette"></div>
+    <div class="title-box">
+      <div class="title-kicker">BESANÇON · LA BOUCLE</div>
+      <h1 class="game-title">LA BOUCLE<span>LE CORTÈGE</span></h1>
+      <p class="age-tag">18+ — Fiction parodique</p>
+      <div class="menu-buttons">
+        <button id="btn-play" class="btn primary">Jouer</button>
+        <button id="btn-options" class="btn">Options</button>
+        <button id="btn-credits" class="btn secondary">Crédits</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div id="screen-options" class="screen overlay-screen hidden">
+    <div class="panel-card">
+      <h2>Options</h2>
+      <label class="opt-row">Volume général <input type="range" id="opt-master" min="0" max="1" step="0.05" value="0.9"></label>
+      <label class="opt-row">Voix <input type="range" id="opt-voice" min="0" max="1" step="0.05" value="1"></label>
+      <label class="opt-row">Musiques & chants <input type="range" id="opt-music" min="0" max="1" step="0.05" value="0.8"></label>
+      <label class="opt-row">Sensibilité souris <input type="range" id="opt-sens" min="0.3" max="2.2" step="0.1" value="1"></label>
+      <label class="opt-row chk">Ombres portées <input type="checkbox" id="opt-shadows" checked></label>
+      <div class="controls-recap">
+        <div><strong>ZQSD / WASD</strong> Déplacement</div><div><strong>Souris</strong> Caméra (clic pour capturer)</div>
+        <div><strong>Clic gauche</strong> Lancer un projectile</div><div><strong>Clic droit</strong> Esquive</div>
+        <div><strong>Espace</strong> Cri de ralliement (rythme)</div><div><strong>E</strong> Interagir / blessé / parler</div>
+        <div><strong>Tab</strong> Inventaire</div><div><strong>Échap</strong> Pause</div>
+        <div><strong>3–6</strong> Type de projectile</div><div><strong>G / X / R / B</strong> Masque / sérum / bandage / barricade</div>
+      </div>
+      <button id="btn-options-back" class="btn primary">Retour</button>
+    </div>
+  </div>
+
+  <!-- Crédits -->
+  <div id="screen-credits" class="screen overlay-screen hidden">
+    <div class="panel-card">
+      <h2>Crédits</h2>
+      <p class="credits-text">La Boucle : Le Cortège — œuvre de fiction parodique, aucun propos haineux ni apologie de la violence réelle.</p>
+      <ul class="credits-list">
+        <li>Voix, chants, musiques et effets sonores : ElevenLabs (pré-générés)</li>
+        <li>Personnages 3D : Microsoft Rocketbox — licence MIT © 2020 Microsoft ; intégration rocketbox-threejs (Bassem Chagra, MIT)</li>
+        <li>Moteur 3D : Three.js (MIT)</li>
+        <li>Maquette de Besançon : © contributeurs OpenStreetMap (ODbL 1.0)</li>
+        <li>Textures de surface : Poly Haven (CC0)</li>
+      </ul>
+      <button id="btn-credits-back" class="btn primary">Retour</button>
+    </div>
+  </div>
+
+  <!-- Transition entre niveaux -->
+  <div id="screen-transition" class="screen transition-screen hidden">
+    <div class="trans-card">
+      <div class="trans-num" id="trans-num">NIVEAU 1</div>
+      <h2 id="trans-title">Le cortège</h2>
+      <div class="trans-place" id="trans-place">Rue des Granges · 5 minutes</div>
+      <div class="trans-obj" id="trans-obj">Tenir le cortège jusqu’à la place de la Révolution</div>
+      <p class="trans-text" id="trans-text"></p>
+      <button id="btn-continue" class="btn primary big">Partir</button>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="screen-pause" class="screen overlay-screen hidden">
+    <div class="panel-card">
+      <h2>Pause</h2>
+      <div class="menu-buttons">
+        <button id="btn-resume" class="btn primary">Reprendre</button>
+        <button id="btn-pause-options" class="btn">Options</button>
+        <button id="btn-quit" class="btn secondary">Quitter</button>
+      </div>
+      <div class="controls-recap compact">
+        <div><strong>ZQSD / WASD</strong> marcher</div><div><strong>Souris</strong> orienter</div>
+        <div><strong>Clic gauche</strong> lancer</div><div><strong>Clic droit</strong> esquiver</div>
+        <div><strong>Espace</strong> chanson / rallier</div><div><strong>E</strong> aider / parler / ramasser</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div id="screen-gameover" class="screen overlay-screen hidden">
+    <div class="panel-card">
+      <h2>Le cortège se disperse</h2>
+      <p class="credits-text">La rue se vide dans la fumée.</p>
+      <div class="menu-buttons">
+        <button id="btn-checkpoint" class="btn primary">Reprendre au checkpoint</button>
+        <button id="btn-go-title" class="btn secondary">Menu principal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fin multiple -->
+  <div id="screen-ending" class="screen ending-screen hidden">
+    <div class="end-card">
+      <div class="end-kicker">FIN</div>
+      <h1 id="end-title" class="end-title">La Rue</h1>
+      <p id="end-quote" class="end-quote"></p>
+      <div class="menu-buttons">
+        <button id="btn-replay" class="btn primary">Rejouer</button>
+        <button id="btn-end-title" class="btn secondary">Menu principal</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=__BUILD_HASH__"></script>
+</body>
+</html>

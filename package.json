@@ -1,0 +1,17 @@
+{
+  "name": "la-boucle-le-cortege",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "La Boucle : Le Cort\u00e8ge \u2014 jeu d'action 3D dans le navigateur (18+)",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0",
+    "rocketbox-threejs": "0.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

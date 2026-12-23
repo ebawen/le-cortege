@@ -1,0 +1,843 @@
+{
+  "voices": [
+    {
+      "id": "sacha_01",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "On lâche rien !",
+      "audio": "audio/voices/sacha_01.mp3",
+      "duration": 1.28,
+      "context": "Cri de Sacha quand le cortège tient ou progresse."
+    },
+    {
+      "id": "sacha_02",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Restez groupés !",
+      "audio": "audio/voices/sacha_02.mp3",
+      "duration": 1.2,
+      "context": "Sacha rameute les manifestants quand Solidarité baisse."
+    },
+    {
+      "id": "sacha_03",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Gaz ! Gaz ! Couvrez-vous !",
+      "audio": "audio/voices/sacha_03.mp3",
+      "duration": 2.16,
+      "context": "Déclenchement d’une zone de gaz lacrymogène proche."
+    },
+    {
+      "id": "sacha_04",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Ils reculent ! Avancez !",
+      "audio": "audio/voices/sacha_04.mp3",
+      "duration": 2.08,
+      "context": "Les CRS passent en phase de repli."
+    },
+    {
+      "id": "sacha_05",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Aidez-le ! Il est blessé !",
+      "audio": "audio/voices/sacha_05.mp3",
+      "duration": 2.0,
+      "context": "Un manifestant blessé apparaît près du joueur."
+    },
+    {
+      "id": "sacha_06",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "La rue est à nous !",
+      "audio": "audio/voices/sacha_06.mp3",
+      "duration": 1.52,
+      "context": "Objectif de niveau accompli ou grande victoire de cortège."
+    },
+    {
+      "id": "sacha_07",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Putain, ils chargent !",
+      "audio": "audio/voices/sacha_07.mp3",
+      "duration": 1.92,
+      "context": "Phase de charge des CRS."
+    },
+    {
+      "id": "sacha_08",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Tenez la barricade !",
+      "audio": "audio/voices/sacha_08.mp3",
+      "duration": 1.44,
+      "context": "Barricade construite ou tenue sous pression."
+    },
+    {
+      "id": "sacha_09",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "On rentre à la préfecture !",
+      "audio": "audio/voices/sacha_09.mp3",
+      "duration": 1.52,
+      "context": "Arrivée du niveau 5 vers la Préfecture."
+    },
+    {
+      "id": "sacha_10",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Personne ne reste derrière ! On avance ensemble !",
+      "audio": "audio/voices/sacha_10.mp3",
+      "duration": 2.96,
+      "context": "Cri de ralliement Espace réussi au QTE."
+    },
+    {
+      "id": "camille_01",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Sacha, calme-toi. On négocie.",
+      "audio": "audio/voices/camille_01.mp3",
+      "duration": 2.96,
+      "context": "Camille intervient quand Violence monte fort."
+    },
+    {
+      "id": "camille_02",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "On ne casse pas. On bloque.",
+      "audio": "audio/voices/camille_02.mp3",
+      "duration": 2.4,
+      "context": "Réaction de Camille à un lancer de projectile."
+    },
+    {
+      "id": "camille_03",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Les gars, restez en tête de cortège.",
+      "audio": "audio/voices/camille_03.mp3",
+      "duration": 2.4,
+      "context": "Camille encourage l’encadrement en tête."
+    },
+    {
+      "id": "camille_04",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Ça suffit ! On rentre.",
+      "audio": "audio/voices/camille_04.mp3",
+      "duration": 1.76,
+      "context": "Camille somme de disperser quand Cortège est critique."
+    },
+    {
+      "id": "camille_05",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "On a obtenu le tracé. Ne le gâchez pas.",
+      "audio": "audio/voices/camille_05.mp3",
+      "duration": 2.88,
+      "context": "Rappel de tracé sur Grande Rue ou Pont Battant."
+    },
+    {
+      "id": "camille_06",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Vous êtes en train de perdre la rue.",
+      "audio": "audio/voices/camille_06.mp3",
+      "duration": 2.08,
+      "context": "Alerte de Camille quand Cortège passe sous 35."
+    },
+    {
+      "id": "rene_01",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "De mon temps, on gazait pas les quartiers.",
+      "audio": "audio/voices/rene_01.mp3",
+      "duration": 2.32,
+      "context": "Réplique du Grand René lors des gaz."
+    },
+    {
+      "id": "rene_02",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Les jeunes, vous avez raison. Mais faut tenir.",
+      "audio": "audio/voices/rene_02.mp3",
+      "duration": 3.28,
+      "context": "René aux jeunes manifestants avant une tenue de place."
+    },
+    {
+      "id": "rene_03",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Moi, j'ai connu 68. Vous, vous avez 2026.",
+      "audio": "audio/voices/rene_03.mp3",
+      "duration": 4.08,
+      "context": "René parlant à Sacha pendant le cortège."
+    },
+    {
+      "id": "rene_04",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Une bière après, ça vous dit ?",
+      "audio": "audio/voices/rene_04.mp3",
+      "duration": 1.52,
+      "context": "René détend l’atmosphère quand Solidarité est haute."
+    },
+    {
+      "id": "rene_05",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Ils reculent. Mais ils reviennent toujours.",
+      "audio": "audio/voices/rene_05.mp3",
+      "duration": 2.96,
+      "context": "Après un repli des CRS."
+    },
+    {
+      "id": "rene_06",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Ne frappez pas un flic qui a peur.",
+      "audio": "audio/voices/rene_06.mp3",
+      "duration": 2.08,
+      "context": "René avertit avant une charge ou au choix moral du CRS."
+    },
+    {
+      "id": "rene_07",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "La rue, c'est comme la mer. Faut savoir la tenir.",
+      "audio": "audio/voices/rene_07.mp3",
+      "duration": 3.12,
+      "context": "Métaphore du Grand René en tête de cortège."
+    },
+    {
+      "id": "piou_01",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "On casse tout !",
+      "audio": "audio/voices/piou_01.mp3",
+      "duration": 1.22,
+      "context": "Les jeunes casseurs s’échauffent."
+    },
+    {
+      "id": "piou_02",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Mortiers ! Mortiers !",
+      "audio": "audio/voices/piou_02.mp3",
+      "duration": 1.84,
+      "context": "Les Piou-Piou réclament des mortiers ou lancent."
+    },
+    {
+      "id": "piou_03",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Ils sont à nous !",
+      "audio": "audio/voices/piou_03.mp3",
+      "duration": 1.07,
+      "context": "Charge manifestante réussie."
+    },
+    {
+      "id": "piou_04",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Vas-y, lance !",
+      "audio": "audio/voices/piou_04.mp3",
+      "duration": 1.15,
+      "context": "Encouragement à lancer un projectile."
+    },
+    {
+      "id": "piou_05",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Regarde ce connard de flic !",
+      "audio": "audio/voices/piou_05.mp3",
+      "duration": 1.84,
+      "context": "Provocation des Piou-Piou face aux CRS."
+    },
+    {
+      "id": "piou_06",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "On se tire ! On se tire !",
+      "audio": "audio/voices/piou_06.mp3",
+      "duration": 1.68,
+      "context": "Piou-Piou quand le Cortège se disperse ou gaz intense."
+    },
+    {
+      "id": "piou_07",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Putain, ils ont sorti les LBD !",
+      "audio": "audio/voices/piou_07.mp3",
+      "duration": 2.3,
+      "context": "Déclenchement des tirs de LBD par les CRS."
+    },
+    {
+      "id": "crs_01",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "Dispositif en place.",
+      "audio": "audio/voices/crs_01.mp3",
+      "duration": 1.54,
+      "context": "Installation initiale du cordon CRS."
+    },
+    {
+      "id": "crs_02",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "Circulez.",
+      "audio": "audio/voices/crs_02.mp3",
+      "duration": 0.82,
+      "context": "CRS en position défensive."
+    },
+    {
+      "id": "crs_03",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "On a des ordres.",
+      "audio": "audio/voices/crs_03.mp3",
+      "duration": 1.06,
+      "context": "CRS position défensive sous pression."
+    },
+    {
+      "id": "crs_04",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "Chargez.",
+      "audio": "audio/voices/crs_04.mp3",
+      "duration": 0.82,
+      "context": "Capitaine CRS donnant l’ordre de charge."
+    },
+    {
+      "id": "crs_05",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "Gaz.",
+      "audio": "audio/voices/crs_05.mp3",
+      "duration": 0.82,
+      "context": "Ordre radio de tir de lacrymos."
+    },
+    {
+      "id": "crs_06",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "Repliez.",
+      "audio": "audio/voices/crs_06.mp3",
+      "duration": 0.9,
+      "context": "Ordre de repli du dispositif CRS."
+    },
+    {
+      "id": "crs_07",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "Ils sont trop nombreux.",
+      "audio": "audio/voices/crs_07.mp3",
+      "duration": 1.38,
+      "context": "CRS en difficulté face au nombre."
+    },
+    {
+      "id": "crs_08",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "Demandons renforts.",
+      "audio": "audio/voices/crs_08.mp3",
+      "duration": 1.38,
+      "context": "CRS demandant des renforts quand Violence monte."
+    },
+    {
+      "id": "crs_09",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "Manifestation interdite. Dispersion.",
+      "audio": "audio/voices/crs_09.mp3",
+      "duration": 2.9,
+      "context": "Annonce radio de dispersion."
+    },
+    {
+      "id": "berthelot_01",
+      "character": "berthelot",
+      "speaker": "Mme Berthelot",
+      "text": "Je vous rappelle.",
+      "audio": "audio/voices/berthelot_01.mp3",
+      "duration": 0.96,
+      "context": "Mme Berthelot ouvre sa prise de parole officielle."
+    },
+    {
+      "id": "berthelot_02",
+      "character": "berthelot",
+      "speaker": "Mme Berthelot",
+      "text": "On étudie la question.",
+      "audio": "audio/voices/berthelot_02.mp3",
+      "duration": 1.36,
+      "context": "Réponse évasive de Mme Berthelot."
+    },
+    {
+      "id": "berthelot_03",
+      "character": "berthelot",
+      "speaker": "Mme Berthelot",
+      "text": "Ce n'est pas de notre compétence.",
+      "audio": "audio/voices/berthelot_03.mp3",
+      "duration": 1.84,
+      "context": "Renvoi de compétence de Mme Berthelot."
+    },
+    {
+      "id": "berthelot_04",
+      "character": "berthelot",
+      "speaker": "Mme Berthelot",
+      "text": "Le préfet gère le maintien de l’ordre.",
+      "audio": "audio/voices/berthelot_04.mp3",
+      "duration": 2.32,
+      "context": "Mme Berthelot renvoie au préfet."
+    },
+    {
+      "id": "berthelot_05",
+      "character": "berthelot",
+      "speaker": "Mme Berthelot",
+      "text": "Aucune œuvre n’a été retirée.",
+      "audio": "audio/voices/berthelot_05.mp3",
+      "duration": 1.76,
+      "context": "Mme Berthelot dément la polémique."
+    },
+    {
+      "id": "berthelot_06",
+      "character": "berthelot",
+      "speaker": "Mme Berthelot",
+      "text": "C'est une polémique mensongère.",
+      "audio": "audio/voices/berthelot_06.mp3",
+      "duration": 1.92,
+      "context": "Mme Berthelot termine son démenti."
+    },
+    {
+      "id": "prefet_01",
+      "character": "prefet",
+      "speaker": "Le préfet",
+      "text": "Tout rassemblement est interdit dans La Boucle.",
+      "audio": "audio/voices/prefet_01.mp3",
+      "duration": 2.59,
+      "context": "Message officiel du préfet par haut-parleur."
+    },
+    {
+      "id": "prefet_02",
+      "character": "prefet",
+      "speaker": "Le préfet",
+      "text": "Les forces de l’ordre sont déployées.",
+      "audio": "audio/voices/prefet_02.mp3",
+      "duration": 2.11,
+      "context": "Annonce préfectorale de déploiement."
+    },
+    {
+      "id": "prefet_03",
+      "character": "prefet",
+      "speaker": "Le préfet",
+      "text": "La manifestation est interdite.",
+      "audio": "audio/voices/prefet_03.mp3",
+      "duration": 2.2,
+      "context": "Réitération préfectorale."
+    },
+    {
+      "id": "prefet_04",
+      "character": "prefet",
+      "speaker": "Le préfet",
+      "text": "Dispersion immédiate.",
+      "audio": "audio/voices/prefet_04.mp3",
+      "duration": 1.71,
+      "context": "Ordre préfectoral final de dispersion."
+    },
+    {
+      "id": "foule_01",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "On est là ! On est là !",
+      "audio": "audio/voices/foule_01.mp3",
+      "duration": 2.0,
+      "context": "Slogan scandé par le cortège uni."
+    },
+    {
+      "id": "foule_02",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "La rue est à nous !",
+      "audio": "audio/voices/foule_02.mp3",
+      "duration": 1.61,
+      "context": "Slogan de la foule."
+    },
+    {
+      "id": "foule_03",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "On lâche rien !",
+      "audio": "audio/voices/foule_03.mp3",
+      "duration": 1.52,
+      "context": "Slogan de tenue."
+    },
+    {
+      "id": "foule_04",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Non à la réforme !",
+      "audio": "audio/voices/foule_04.mp3",
+      "duration": 1.69,
+      "context": "Slogan revendicatif."
+    },
+    {
+      "id": "foule_05",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Résistance ! Résistance !",
+      "audio": "audio/voices/foule_05.mp3",
+      "duration": 2.53,
+      "context": "Slogan de résistance."
+    },
+    {
+      "id": "foule_06",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "La Boucle est à nous !",
+      "audio": "audio/voices/foule_06.mp3",
+      "duration": 1.46,
+      "context": "Slogan de fin sur La Boucle."
+    },
+    {
+      "id": "narr_titre",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "La Boucle : Le Cortège. Sacha a vingt-six ans. Aujourd’hui, il marche avec les autres.",
+      "audio": "audio/voices/narr_titre.mp3",
+      "duration": 6.08,
+      "context": "Voix off à l’ouverture de l’écran titre."
+    },
+    {
+      "id": "narr_obj_1",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Rue des Granges. Tiens le cortège jusqu’à la place de la Révolution.",
+      "audio": "audio/voices/narr_obj_1.mp3",
+      "duration": 4.0,
+      "context": "Objectif du niveau 1 (5 minutes)."
+    },
+    {
+      "id": "narr_obj_2",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Grande Rue. Traverse sans perdre le cortège.",
+      "audio": "audio/voices/narr_obj_2.mp3",
+      "duration": 3.12,
+      "context": "Objectif du niveau 2 (6 minutes)."
+    },
+    {
+      "id": "narr_obj_3",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Pont Battant. Traverse le pont, rejoins La Boucle.",
+      "audio": "audio/voices/narr_obj_3.mp3",
+      "duration": 3.28,
+      "context": "Objectif du niveau 3 (6 minutes)."
+    },
+    {
+      "id": "narr_obj_4",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Place de la Révolution. Tiens la place, repousse les CRS.",
+      "audio": "audio/voices/narr_obj_4.mp3",
+      "duration": 4.08,
+      "context": "Objectif du niveau 4 (6 minutes)."
+    },
+    {
+      "id": "narr_obj_5",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Préfecture. Atteins la grille. Fais reculer le préfet.",
+      "audio": "audio/voices/narr_obj_5.mp3",
+      "duration": 3.6,
+      "context": "Objectif du niveau 5 (7 minutes)."
+    },
+    {
+      "id": "narr_trans_1",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Niveau un. Le cortège. Rue des Granges. Cinq heures de l’après-midi, ou presque. Camille marche devant avec son drapeau rouge. Le Grand René serre sa bière. Les Piou-Piou rient déjà trop fort. Le cortège doit rester debout jusqu’à la place de la Révolution.",
+      "audio": "audio/voices/narr_trans_1.mp3",
+      "duration": 15.92,
+      "context": "Texte et voix off de l’écran de transition du niveau 1."
+    },
+    {
+      "id": "narr_trans_2",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Niveau deux. Les gaz. Grande Rue. La fumée blanche descend en flocons jaunes. On ne voit plus à dix mètres. Couvre-toi le visage, cherche le sérum, ne lâche pas la personne devant toi. Traverse la Grande Rue sans perdre le cortège.",
+      "audio": "audio/voices/narr_trans_2.mp3",
+      "duration": 13.04,
+      "context": "Texte et voix off de l’écran de transition du niveau 2."
+    },
+    {
+      "id": "narr_trans_3",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Niveau trois. Le pont. Pont Battant. Le Doubs brille en dessous, indifférent. Sur le parapet, les projectiles sifflent. Le pont est étroit, on ne peut pas contourner. Traverse le pont et rejoins La Boucle.",
+      "audio": "audio/voices/narr_trans_3.mp3",
+      "duration": 12.48,
+      "context": "Texte et voix off de l’écran de transition du niveau 3."
+    },
+    {
+      "id": "narr_trans_4",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Niveau quatre. Les mortiers. Place de la Révolution. Ici, personne ne recule. Les mortiers s’élèvent dans le ciel de novembre, les barricades montent avec les poubelles et les palettes. Tiens la place. Repousse les CRS.",
+      "audio": "audio/voices/narr_trans_4.mp3",
+      "duration": 12.96,
+      "context": "Texte et voix off de l’écran de transition du niveau 4."
+    },
+    {
+      "id": "narr_trans_5",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Niveau cinq. La préfecture. La grille de la préfecture se dresse au bout de l’avenue. Derrière les barbelés, un homme décide sans jamais descendre. La barre de Réponse est toujours vide. Elle le restera. Atteins la grille. Fais reculer le préfet.",
+      "audio": "audio/voices/narr_trans_5.mp3",
+      "duration": 14.8,
+      "context": "Texte et voix off de l’écran de transition du niveau 5."
+    },
+    {
+      "id": "choice_1",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Un homme est tombé sous le gaz, au bord du trottoir. Ses yeux brûlent. Option un, touche un : te baisser et l’aider, en perdant des secondes. Option deux, touche deux : continuer avec le cortège pour ne pas casser la cadence.",
+      "audio": "audio/voices/choice_1.mp3",
+      "duration": 13.12,
+      "context": "Choix moral 1 : aider le blessé sous les gaz."
+    },
+    {
+      "id": "choice_2",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Un jeune de seize ans tremble au milieu de la rue, un CRS le vise. Option un, touche un : te jeter devant lui et le protéger. Option deux, touche deux : le crier de partir seul.",
+      "audio": "audio/voices/choice_2.mp3",
+      "duration": 11.44,
+      "context": "Choix moral 2 : protéger un jeune."
+    },
+    {
+      "id": "choice_3",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Un CRS isolé a retiré son casque. Il a peur. Il ne frappe personne. Option un, touche un : lui parler calmement. Option deux, touche deux : lui lancer un pavé.",
+      "audio": "audio/voices/choice_3.mp3",
+      "duration": 11.36,
+      "context": "Choix moral 3 : parler à un CRS apeuré."
+    },
+    {
+      "id": "choice_4",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Les Piou-Piou te tendent un mortier chargé. La foule te regarde. Option un, touche un : refuser et poser le mortier. Option deux, touche deux : le lancer au milieu du cordon.",
+      "audio": "audio/voices/choice_4.mp3",
+      "duration": 11.04,
+      "context": "Choix moral 4 : doser ou refuser les projectiles."
+    },
+    {
+      "id": "choice_5",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Un autre blessé gît près de la barricade, la jambe prise sous un bouclier. Option un, touche un : rester pour le dégager avec les autres. Option deux, touche deux : charger plus loin pour créer une diversion.",
+      "audio": "audio/voices/choice_5.mp3",
+      "duration": 11.92,
+      "context": "Choix moral 5 : aider un second blessé ou ouvrir la brèche."
+    },
+    {
+      "id": "choice_6",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Devant la grille de la préfecture, un gendarme baisse son bouclier. Il a vingt ans et il a peur. Option un, touche un : baisser ton projectile et le regarder. Option deux, touche deux : hurler la haine contre le mur.",
+      "audio": "audio/voices/choice_6.mp3",
+      "duration": 14.0,
+      "context": "Choix moral 6 : face au jeune homme qui a peur."
+    },
+    {
+      "id": "fin_rue",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "La Rue. Le joueur a tenu la rue. Les CRS ont reculé. La manif tient.",
+      "audio": "audio/voices/fin_rue.mp3",
+      "duration": 6.24,
+      "context": "Fin 1 exacte : « La Rue »."
+    },
+    {
+      "id": "fin_prefecture",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "La Préfecture. Le joueur a atteint la préfecture. Il a gagné, mais il a vu des choses.",
+      "audio": "audio/voices/fin_prefecture.mp3",
+      "duration": 6.56,
+      "context": "Fin 2 exacte : « La Préfecture »."
+    },
+    {
+      "id": "fin_pont",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Le Pont. Le joueur a reculé. Il a perdu, mais il n’a pas frappé un homme qui avait peur.",
+      "audio": "audio/voices/fin_pont.mp3",
+      "duration": 5.44,
+      "context": "Fin 3 exacte : « Le Pont »."
+    },
+    {
+      "id": "narr_gameover",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Le cortège se disperse. La rue se vide dans la fumée. Reprends au dernier point de ralliement.",
+      "audio": "audio/voices/narr_gameover.mp3",
+      "duration": 5.76,
+      "context": "Game over quand la barre Cortège atteint zéro."
+    },
+    {
+      "id": "narr_respawn",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Sacha se relève. Il a mal partout. Le cortège est encore là.",
+      "audio": "audio/voices/narr_respawn.mp3",
+      "duration": 4.56,
+      "context": "Respawn de Santé à zéro au checkpoint."
+    },
+    {
+      "id": "narr_reponse",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Réponse du préfet : silence. Le téléphone reste muet.",
+      "audio": "audio/voices/narr_reponse.mp3",
+      "duration": 4.0,
+      "context": "Running gag tragique de la barre Réponse à zéro."
+    },
+    {
+      "id": "narr_checkpoint",
+      "character": "narr",
+      "speaker": "Sacha (voix off)",
+      "text": "Point de ralliement tenu. On reprend souffle. La suite commence.",
+      "audio": "audio/voices/narr_checkpoint.mp3",
+      "duration": 4.0,
+      "context": "Passage d’une phase d’objectif validée."
+    }
+  ],
+  "levels": [
+    {
+      "n": 1,
+      "title": "Le cortège",
+      "place": "Rue des Granges",
+      "duration_min": 5,
+      "objective": "Tenir le cortège jusqu’à la place de la Révolution",
+      "transition": "Niveau un. Le cortège. Rue des Granges. Camille marche devant avec son drapeau rouge. Le Grand René serre sa bière. Les Piou-Piou rient déjà trop fort. Le cortège doit rester debout jusqu’à la place de la Révolution.",
+      "transAudio": "narr_trans_1",
+      "objAudio": "narr_obj_1"
+    },
+    {
+      "n": 2,
+      "title": "Les gaz",
+      "place": "Grande Rue",
+      "duration_min": 6,
+      "objective": "Traverser la Grande Rue sans perdre le cortège",
+      "transition": "Niveau deux. Les gaz. Grande Rue. La fumée descend en flocons jaunes. On ne voit plus à dix mètres. Couvre-toi le visage, cherche le sérum, ne lâche pas la personne devant toi. Traverse sans perdre le cortège.",
+      "transAudio": "narr_trans_2",
+      "objAudio": "narr_obj_2"
+    },
+    {
+      "n": 3,
+      "title": "Le pont",
+      "place": "Pont Battant",
+      "duration_min": 6,
+      "objective": "Traverser le pont, rejoindre La Boucle",
+      "transition": "Niveau trois. Le pont. Pont Battant. Le Doubs brille en dessous, indifférent. Sur le parapet, les projectiles sifflent. Le pont est étroit, on ne peut pas contourner. Traverse le pont et rejoins La Boucle.",
+      "transAudio": "narr_trans_3",
+      "objAudio": "narr_obj_3"
+    },
+    {
+      "n": 4,
+      "title": "Les mortiers",
+      "place": "Place de la Révolution",
+      "duration_min": 6,
+      "objective": "Tenir la place, repousser les CRS",
+      "transition": "Niveau quatre. Les mortiers. Place de la Révolution. Ici, personne ne recule. Les mortiers s’élèvent dans le ciel, les barricades montent avec les poubelles et les palettes. Tiens la place. Repousse les CRS.",
+      "transAudio": "narr_trans_4",
+      "objAudio": "narr_obj_4"
+    },
+    {
+      "n": 5,
+      "title": "La préfecture",
+      "place": "Préfecture",
+      "duration_min": 7,
+      "objective": "Atteindre la grille, faire reculer le préfet",
+      "transition": "Niveau cinq. La préfecture. La grille se dresse au bout de l’avenue. Derrière les barbelés, un homme décide sans jamais descendre. La barre de Réponse est toujours vide. Elle le restera. Atteins la grille. Fais reculer le préfet.",
+      "transAudio": "narr_trans_5",
+      "objAudio": "narr_obj_5"
+    }
+  ],
+  "endings": [
+    {
+      "id": "fin_rue",
+      "title": "La Rue",
+      "quote": "Le joueur a tenu la rue, les CRS ont reculé, la manif tient.",
+      "full": "La Rue. Le joueur a tenu la rue, les CRS ont reculé, la manif tient."
+    },
+    {
+      "id": "fin_prefecture",
+      "title": "La Préfecture",
+      "quote": "Le joueur a atteint la préfecture, il a gagné, mais il a vu des choses.",
+      "full": "La Préfecture. Le joueur a atteint la préfecture. Il a gagné, mais il a vu des choses."
+    },
+    {
+      "id": "fin_pont",
+      "title": "Le Pont",
+      "quote": "Le joueur a reculé, il a perdu, mais il n’a pas frappé un homme qui avait peur.",
+      "full": "Le Pont. Le joueur a reculé. Il a perdu, mais il n’a pas frappé un homme qui avait peur."
+    }
+  ],
+  "choices": [
+    {
+      "id": 1,
+      "audio": "choice_1",
+      "prompt": "Un homme est tombé sous le gaz, au bord du trottoir. Ses yeux brûlent.",
+      "optA": "Te baisser et l’aider (E / 1)",
+      "optB": "Continuer avec le cortège (2)",
+      "spokenA": "Te baisser et l’aider, en perdant des secondes.",
+      "spokenB": "Continuer avec le cortège pour ne pas casser la cadence."
+    },
+    {
+      "id": 2,
+      "audio": "choice_2",
+      "prompt": "Un jeune de seize ans tremble au milieu de la rue, un CRS le vise.",
+      "optA": "Te jeter devant lui (1)",
+      "optB": "Le crier de partir seul (2)",
+      "spokenA": "Te jeter devant lui et le protéger.",
+      "spokenB": "Le crier de partir seul."
+    },
+    {
+      "id": 3,
+      "audio": "choice_3",
+      "prompt": "Un CRS isolé a retiré son casque. Il a peur. Il ne frappe personne.",
+      "optA": "Lui parler calmement (1)",
+      "optB": "Lui lancer un pavé (2)",
+      "spokenA": "Lui parler calmement.",
+      "spokenB": "Lui lancer un pavé."
+    },
+    {
+      "id": 4,
+      "audio": "choice_4",
+      "prompt": "Les Piou-Piou te tendent un mortier chargé. La foule te regarde.",
+      "optA": "Refuser et poser le mortier (1)",
+      "optB": "Le lancer dans le cordon (2)",
+      "spokenA": "Refuser et poser le mortier.",
+      "spokenB": "Le lancer au milieu du cordon."
+    },
+    {
+      "id": 5,
+      "audio": "choice_5",
+      "prompt": "Un blessé gît près de la barricade, la jambe prise sous un bouclier.",
+      "optA": "Rester pour le dégager (1)",
+      "optB": "Créer une diversion (2)",
+      "spokenA": "Rester pour le dégager avec les autres.",
+      "spokenB": "Charger plus loin pour créer une diversion."
+    },
+    {
+      "id": 6,
+      "audio": "choice_6",
+      "prompt": "Devant la grille, un gendarme baisse son bouclier. Il a vingt ans et il a peur.",
+      "optA": "Baisser ton projectile (1)",
+      "optB": "Hurler contre le mur (2)",
+      "spokenA": "Baisser ton projectile et le regarder.",
+      "spokenB": "Hurler la haine contre le mur."
+    }
+  ]
+}
