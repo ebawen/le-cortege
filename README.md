@@ -12,6 +12,8 @@ Tu incarnes **Sacha**, 26 ans, qui manifeste dans les rues réelles de **La Bouc
 
 ## Contrôles
 
+> **v1.1.0** : refonte de la voie vocale (une seule voix active, sous-titre égal au texte du MP3 joué, narration d'objectif au départ de chaque niveau), échelle métrique réelle (personnages 1,78 m, caméra à hauteur d'épaule 1,99 m, vitesse piétonne), suppression des silhouettes procédurales, équipements CRS rattachés aux os de tête et des mains, fenêtres/portes posées par raycast sur les murs 3D, ombres directionnelles et choix moraux non bloquants.
+
 | Touche / souris | Action |
 |---|---|
 | **ZQSD / WASD** | Déplacement de Sacha (Shift : courir) |

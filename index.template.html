@@ -99,7 +99,7 @@
   </div>
 
   <!-- Choix moral modal -->
-  <div id="choice-modal" class="modal-backdrop hidden">
+  <div id="choice-modal" class="choice-float hidden">
     <div class="choice-card">
       <div class="choice-prompt" id="choice-prompt"></div>
       <div class="choice-buttons">
@@ -138,7 +138,7 @@
       <div class="menu-buttons">
         <button id="btn-play" class="btn primary">Jouer</button>
         <button id="btn-options" class="btn">Options</button>
-        <button id="btn-credits" class="btn secondary">Crédits</button>
+        <button id="btn-credits" class="btn secondary" style="display:none" aria-hidden="true" tabindex="-1">Crédits</button>
       </div>
     </div>
   </div>
@@ -168,13 +168,7 @@
     <div class="panel-card">
       <h2>Crédits</h2>
       <p class="credits-text">La Boucle : Le Cortège — œuvre de fiction parodique, aucun propos haineux ni apologie de la violence réelle.</p>
-      <ul class="credits-list">
-        <li>Voix, chants, musiques et effets sonores : ElevenLabs (pré-générés)</li>
-        <li>Personnages 3D : Microsoft Rocketbox — licence MIT © 2020 Microsoft ; intégration rocketbox-threejs (Bassem Chagra, MIT)</li>
-        <li>Moteur 3D : Three.js (MIT)</li>
-        <li>Maquette de Besançon : © contributeurs OpenStreetMap (ODbL 1.0)</li>
-        <li>Textures de surface : Poly Haven (CC0)</li>
-      </ul>
+      <p class="credits-text">Public 18+. Mentions et licences : fichier CREDITS.txt.</p>
       <button id="btn-credits-back" class="btn primary">Retour</button>
     </div>
   </div>

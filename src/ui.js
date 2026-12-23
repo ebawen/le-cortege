@@ -93,9 +93,13 @@ export class UIManager {
     this.el('choice-btn-a').textContent = '1 · ' + ch.optA;
     this.el('choice-btn-b').textContent = '2 · ' + ch.optB;
     this.el('choice-modal').classList.remove('hidden');
+    if (this.el('crosshair')) this.el('crosshair').style.display = 'none';
   }
 
-  closeChoice() { this.el('choice-modal').classList.add('hidden'); }
+  closeChoice() {
+    this.el('choice-modal').classList.add('hidden');
+    if (this.el('crosshair') && document.getElementById('screen-play') && !document.getElementById('screen-play').classList.contains('hidden')) this.el('crosshair').style.display = '';
+  }
 
   openInventory(sim) {
     const inv = sim.state.inv;

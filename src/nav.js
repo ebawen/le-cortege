@@ -103,18 +103,20 @@ export class Nav {
     let bestT = 1.0;
     for (let i = 1; i <= 24; i++) {
       const t = i / 24;
-      const x = tx + (cx - tx) * t, y = ty + (cy - ty) * t, z = tz + (cz - tz) * t;
+      const x = tx + (cx - tx) * t, z = tz + (cz - tz) * t;
       const bt = this.bldTopY(x, z);
       const gy = this.groundY(x, z);
-      if ((bt > gy + 12 && y < bt + 2.0) || y < gy + 2.6) {
-        bestT = Math.max(0.08, (i - 1) / 24);
+      // Ne pas traverser un bâtiment : arrêter le recul juste avant l'emprise d'un mur
+      if (bt > gy + 4.0 && !this.isWalkable(x, z, true)) {
+        bestT = Math.max(0.22, (i - 1) / 24);
         break;
       }
     }
     const x = tx + (cx - tx) * bestT, z = tz + (cz - tz) * bestT;
     let y = ty + (cy - ty) * bestT;
     const gy = this.groundY(x, z);
-    if (y < gy + 3.4) y = gy + 3.4;
+    // TPS à hauteur d'épaule : ne jamais forcer la caméra en hauteur (pas de plongée imposée)
+    if (y < gy + 0.55) y = gy + 0.55;
     return { x, y, z };
   }
 

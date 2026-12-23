@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadAvatar, loadClipSet, AvatarAnimator } from 'rocketbox-threejs';
 
-export const TARGET_H = 5.05;
+export const TARGET_H = 1.78;
 
 export const MODEL_SPECS = [
   'Business_Female_02.mid', 'Male_Adult_05.mid', 'Male_Adult_06.mid', 'Male_Adult_20.mid',
@@ -17,7 +17,7 @@ const ALLY_KEYS = [
   'Male_Adult_02.low', 'Male_Adult_13.low', 'Female_Adult_07.low', 'Male_Adult_04.low',
 ];
 const CRASH_KEYS = ['Male_Adult_12.low', 'Male_Adult_13.low'];
-const CRS_KEYS = ['Police_Male_02.low', 'Police_Male_03.low', 'Police_Male_06.low', 'Police_Female_01.low'];
+const CRS_KEYS = ['Police_Male_03.low', 'Police_Male_02.low', 'Police_Male_03.low', 'Police_Male_02.low'];
 
 export function findWalkPoint(nav, x, z, rMax = 90) {
   if (nav.isWalkable(x, z, false)) return { x, z };
@@ -62,10 +62,10 @@ export class CharacterSystem {
 
   _initSharedProps() {
     this.matHelmet = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.28, metalness: 0.35 });
-    this.matVisor = new THREE.MeshPhysicalMaterial({ color: 0x9cc8ff, transparent: true, opacity: 0.32, roughness: 0.06 });
-    this.matShield = new THREE.MeshPhysicalMaterial({ color: 0xcfe2ff, transparent: true, opacity: 0.32, roughness: 0.12, metalness: 0.05, side: THREE.DoubleSide });
+    this.matVisor = new THREE.MeshStandardMaterial({ color: 0xb8d8f8, transparent: true, opacity: 0.24, roughness: 0.08, metalness: 0.15, depthWrite: false, side: THREE.DoubleSide });
+    this.matShield = new THREE.MeshStandardMaterial({ color: 0xd6e6ff, transparent: true, opacity: 0.24, roughness: 0.12, metalness: 0.08, depthWrite: false, side: THREE.DoubleSide });
     this.matShieldFrame = new THREE.MeshStandardMaterial({ color: 0x242a33, roughness: 0.5 });
-    this.matBaton = new THREE.MeshStandardMaterial({ color: 0x121316, roughness: 0.6 });
+    this.matBaton = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.42, metalness: 0.25 });
     this.matMask = new THREE.MeshStandardMaterial({ color: 0x2b2f34, roughness: 0.55 });
     this.matFilter = new THREE.MeshStandardMaterial({ color: 0x4a5258, roughness: 0.4, metalness: 0.4 });
     this.matArmbandRed = new THREE.MeshBasicMaterial({ color: 0xd42b22 });
@@ -73,69 +73,80 @@ export class CharacterSystem {
     this.texShieldLabel = signBoardTexture(['CRS'], 'rgba(235,240,248,0.85)', '#17202c', 160, 56);
     this.matShieldLabel = new THREE.MeshBasicMaterial({ map: this.texShieldLabel, transparent: true });
 
-    this.geoHelmet = new THREE.SphereGeometry(0.54, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62);
-    this.geoVisor = new THREE.BoxGeometry(0.72, 0.28, 0.08);
-    this.geoShield = new THREE.BoxGeometry(2.05, 3.1, 0.09);
-    this.geoShieldTop = new THREE.BoxGeometry(1.85, 0.5, 0.12);
-    this.geoBaton = new THREE.CylinderGeometry(0.06, 0.07, 2.4, 6);
-    this.geoMask = new THREE.CylinderGeometry(0.24, 0.28, 0.3, 10);
-    this.geoMask.rotateX(Math.PI / 2);
-    this.geoFilter = new THREE.CylinderGeometry(0.13, 0.13, 0.26, 8);
+    this.matVisor.side = THREE.DoubleSide;
+    this.geoHelmet = new THREE.SphereGeometry(0.124, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.54);
+    this.geoVisor = new THREE.CylinderGeometry(0.142, 0.148, 0.125, 16, 1, true, -Math.PI * 0.46, Math.PI * 0.92);
+    this.geoShield = new THREE.BoxGeometry(0.62, 1.14, 0.03);
+    this.geoShieldFrame = new THREE.BoxGeometry(0.66, 1.19, 0.024);
+    this.geoShieldTop = new THREE.BoxGeometry(0.62, 0.065, 0.038);
+    this.geoBaton = new THREE.CylinderGeometry(0.016, 0.021, 0.58, 8);
+    this.geoMask = new THREE.BoxGeometry(0.135, 0.12, 0.085);
+    this.geoFilter = new THREE.CylinderGeometry(0.03, 0.03, 0.07, 10);
     this.geoFilter.rotateZ(Math.PI / 2);
-    this.geoArmband = new THREE.CylinderGeometry(0.32, 0.32, 0.28, 10);
-    this.geoBackpack = new THREE.BoxGeometry(1.15, 1.45, 0.52);
+    this.geoArmband = new THREE.CylinderGeometry(0.068, 0.068, 0.085, 12);
+    this.geoBackpack = new THREE.BoxGeometry(0.31, 0.42, 0.17);
+    this.blobGeo = new THREE.CircleGeometry(0.30, 16);
+    this.blobMat = new THREE.MeshBasicMaterial({ color: 0x0c0d0f, transparent: true, opacity: 0.24, depthWrite: false });
   }
 
   _makeMaskGroup() {
     const g = new THREE.Group();
     const m = new THREE.Mesh(this.geoMask, this.matMask); g.add(m);
-    const f1 = new THREE.Mesh(this.geoFilter, this.matFilter); f1.position.set(0.25, -0.02, 0.04); g.add(f1);
+    const f1 = new THREE.Mesh(this.geoFilter, this.matFilter); f1.position.set(0.078, -0.01, 0.03); g.add(f1);
     return g;
   }
 
   _makeCRSProps(holder, captain) {
     const props = new THREE.Group();
-    const helmet = new THREE.Mesh(this.geoHelmet, this.matHelmet);
-    helmet.position.set(0, 4.48, 0.02);
-    if (captain) helmet.material = new THREE.MeshStandardMaterial({ color: 0xd8dce3, roughness: 0.3 });
-    props.add(helmet);
+    // Casque et visière dans un sous-groupe positionné sur l'os tête animé à chaque tick de sync
+    const helmetGroup = new THREE.Group();
+    const helmet = new THREE.Mesh(this.geoHelmet, captain ? new THREE.MeshStandardMaterial({ color: 0x24385c, roughness: 0.32 }) : this.matHelmet);
+    helmet.position.set(0, 0.098, 0.004);
+    helmetGroup.add(helmet);
     const visor = new THREE.Mesh(this.geoVisor, this.matVisor);
-    visor.position.set(0, 4.42, 0.47); props.add(visor);
+    visor.position.set(0, 0.015, 0.012);
+    // visière non ajoutée : le visage texturé Rocketbox reste visible sous le casque
+    props.add(helmetGroup);
+
+    // Bouclier polycarbonate avec cadre noir tenu à 35 cm devant le corps (bas à ~5 cm du sol)
     const shGroup = new THREE.Group();
-    const sh = new THREE.Mesh(this.geoShield, this.matShield); shGroup.add(sh);
-    const top = new THREE.Mesh(this.geoShieldTop, this.matShield); top.position.set(0, 0.95, 0.02); shGroup.add(top);
-    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.36), this.matShieldLabel);
-    lbl.position.set(0, 0.85, 0.08); shGroup.add(lbl);
-    shGroup.position.set(0.28, 2.05, 1.38);
+    const frame = new THREE.Mesh(this.geoShieldFrame, this.matShieldFrame); frame.position.z = -0.005; shGroup.add(frame);
+    const sh = new THREE.Mesh(this.geoShield, this.matShield); sh.position.z = 0.012; shGroup.add(sh);
+    const top = new THREE.Mesh(this.geoShieldTop, this.matShieldFrame); top.position.set(0, 0.54, 0.016); shGroup.add(top);
+    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.105), this.matShieldLabel);
+    lbl.position.set(0, 0.30, 0.03); shGroup.add(lbl);
+    shGroup.position.set(-0.25, 0.68, 0.26);
     props.add(shGroup);
+
+    // Matraque 58 cm tenue à droite
     const baton = new THREE.Mesh(this.geoBaton, this.matBaton);
-    baton.position.set(-1.05, 2.35, 0.85); baton.rotation.x = 0.65; props.add(baton);
+    baton.position.set(0.29, 0.88, 0.18);
+    baton.rotation.x = -0.22;
+    props.add(baton);
+
+    props.scale.setScalar(1);
     holder.add(props);
-    return { props, shield: shGroup, baton };
+    return { props, shield: shGroup, helmetGroup, baton };
   }
+
 
   _makeCivilDress(holder, kind) {
     const g = new THREE.Group();
     if (kind === 'sacha') {
-      const bp = new THREE.Mesh(this.geoBackpack, new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.85 }));
-      bp.position.set(0, 2.95, -0.82); g.add(bp);
+      const bp = new THREE.Mesh(this.geoBackpack, new THREE.MeshStandardMaterial({ color: 0x353b42, roughness: 0.85 }));
+      bp.position.set(0, 1.19, -0.22); g.add(bp);
       const band = new THREE.Mesh(this.geoArmband, this.matArmbandYellow);
-      band.position.set(0.92, 3.35, 0); band.rotation.z = 0.12; g.add(band);
-    } else if (kind === 'camille') {
-      // foulard rouge syndical
-      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.13, 6, 14), new THREE.MeshStandardMaterial({ color: 0xc82020, roughness: 0.8 }));
-      scarf.rotation.x = Math.PI / 2; scarf.position.set(0, 3.95, 0); g.add(scarf);
-    } else if (kind === 'rene') {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.52, 0.22, 12), new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.85 }));
-      cap.position.set(0, 4.75, 0); g.add(cap);
+      band.position.set(0.20, 1.27, 0); band.rotation.z = 0.15; g.add(band);
     }
     const mask = this._makeMaskGroup();
-    mask.position.set(0, 4.22, 0.46);
+    mask.position.set(0, 1.555, 0.105);
     mask.visible = false;
     g.add(mask);
+    g.scale.setScalar(1);
     holder.add(g);
     return { group: g, mask };
   }
+
 
   async load(onProgress) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -176,11 +187,9 @@ export class CharacterSystem {
       let spec = ALLY_KEYS[i % ALLY_KEYS.length], role = 'civil';
       if (i === 0) { spec = 'Business_Female_02.mid'; role = 'camille'; }
       else if (i === 1) { spec = 'Male_Adult_20.mid'; role = 'rene'; }
-      else if (i < 5) { spec = CRASH_KEYS[(i - 2) % CRASH_KEYS.length]; role = 'piou'; }
-      const a = this.spawnActor(spec, role === 'rene' ? 4.95 : TARGET_H, role === 'camille' ? 'camille' : role === 'rene' ? 'rene' : '');
-      if (role === 'piou') {
-        a.dress.mask.visible = true;
-      }
+      else if (i < 5) { spec = ALLY_KEYS[(i + 1) % ALLY_KEYS.length]; role = 'piou'; }
+      const a = this.spawnActor(spec, role === 'rene' ? 1.77 : TARGET_H, role === 'camille' ? 'camille' : role === 'rene' ? 'rene' : '');
+      a.dress.mask.visible = false;
       a.role = role;
       a.holder.visible = false;
       this.root.add(a.holder);
@@ -190,7 +199,7 @@ export class CharacterSystem {
     // Pool CRS (28 skinnés équipés)
     for (let i = 0; i < 28; i++) {
       const isCap = i === 0;
-      const spec = CRS_KEYS[i % CRS_KEYS.length];
+      const spec = CRS_KEYS[0];
       const a = this.spawnActor(spec, TARGET_H + (isCap ? 0.06 : 0), '');
       a.crsProps = this._makeCRSProps(a.holder, isCap);
       a.role = isCap ? 'captain' : 'crs';
@@ -257,9 +266,20 @@ export class CharacterSystem {
         o.frustumCulled = true;
       }
     });
+    holder.userData.hScale = 1;
+    let headBone = null, leftHand = null, rightHand = null;
+    av.scene.traverse(o => {
+      if (!o.isBone) return;
+      if (!headBone && /head/i.test(o.name)) headBone = o;
+      if (!leftHand && /(bip01_l_hand|left.*hand|_l_hand|l hand)/i.test(o.name)) leftHand = o;
+      if (!rightHand && /(bip01_r_hand|right.*hand|_r_hand|r hand)/i.test(o.name)) rightHand = o;
+    });
+    const blob = new THREE.Mesh(this.blobGeo, this.blobMat);
+    blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03;
+    holder.add(blob);
     const dress = this._makeCivilDress(holder, dressKind || '');
     const meshes = []; av.scene.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-    const actor = { av, holder, animator, animMap: this.animCache[spec], animName: '', dress, gender, h: targetH, _meshes: meshes };
+    const actor = { av, holder, headBone, leftHand, rightHand, animator, animMap: this.animCache[spec], animName: '', dress, gender, h: targetH, _meshes: meshes };
     actor._phase = Math.random();
     return actor;
   }
@@ -289,10 +309,8 @@ export class CharacterSystem {
   _buildDistantCrowd() {
     // Silhouettes lointaines instanciées : donne l'ampleur d'un cortège de ~200 personnes avec 4 draw calls.
     this.distCount = 200;
-    const bodyGeo = new THREE.CylinderGeometry(0.42, 0.52, 2.8, 7);
-    bodyGeo.translate(0, 1.55, 0);
-    const headGeo = new THREE.SphereGeometry(0.33, 7, 6);
-    headGeo.translate(0, 3.25, 0);
+    const bodyGeo = new THREE.BoxGeometry(0.46, 1.44, 0.28); bodyGeo.translate(0, 0.72, 0);
+    const headGeo = new THREE.SphereGeometry(0.115, 8, 6); headGeo.translate(0, 1.60, 0);
     this.distBodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), this.distCount);
     this.distHeads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ color: 0xc8a58b, roughness: 0.8 }), this.distCount);
     const palette = [0x3b4658, 0x7d2d26, 0x2e4a39, 0x8a7c61, 0x222831, 0x9e3b2d, 0x43566e, 0xc2b8a3];
@@ -307,10 +325,10 @@ export class CharacterSystem {
     this.root.add(this.distBodies); this.root.add(this.distHeads);
 
     // Banderoles et drapeaux rouges du cortège
-    this.flagCount = 14;
-    const poleGeo = new THREE.CylinderGeometry(0.05, 0.05, 6.8, 5); poleGeo.translate(0, 3.4, 0);
+    this.flagCount = 5;
+    const poleGeo = new THREE.CylinderGeometry(0.016, 0.016, 2.7, 5); poleGeo.translate(0, 1.35, 0);
     this.flagPoles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0x9b8464 }), this.flagCount);
-    const flagGeo = new THREE.PlaneGeometry(3.2, 1.9); flagGeo.translate(1.6, 6.0, 0);
+    const flagGeo = new THREE.PlaneGeometry(1.2, 0.74); flagGeo.translate(0.6, 2.22, 0);
     this.flagCloths = new THREE.InstancedMesh(flagGeo, new THREE.MeshStandardMaterial({ color: 0xc9231b, side: THREE.DoubleSide, roughness: 0.75 }), this.flagCount);
     this.flagPoles.frustumCulled = false; this.flagCloths.frustumCulled = false;
     this.root.add(this.flagPoles); this.root.add(this.flagCloths);
@@ -326,7 +344,13 @@ export class CharacterSystem {
     pa.holder.position.set(ps.x, sim.groundY(ps.x, ps.z), ps.z);
     pa.holder.rotation.y = ps.yaw;
     pa.dress.mask.visible = !!sim.state.maskOn;
-    if (ps.speed > 0.5) this.setAnim(pa, 'walk', ps.dodging ? 2.9 : Math.min(2.8, ps.speed / 10));
+    if (pa.dress.mask.visible && pa.headBone) {
+      pa.holder.updateMatrixWorld(true);
+      const mp = this._mpTmp || (this._mpTmp = new THREE.Vector3());
+      pa.headBone.getWorldPosition(mp); pa.holder.worldToLocal(mp);
+      pa.dress.mask.position.set(mp.x, mp.y - 0.02, mp.z + 0.115);
+    }
+    if (ps.speed > 0.35) this.setAnim(pa, 'walk', ps.dodging ? 2.4 : Math.max(0.7, Math.min(2.3, ps.speed / 3.3)));
     else if (sim._playerTalkUntil && sim._playerTalkUntil > time) this.setAnim(pa, 'talk', 1);
     else this.setAnim(pa, 'idle', 1);
     if (pa.animator.update) pa.animator.update(dt);
@@ -341,10 +365,10 @@ export class CharacterSystem {
       slot.holder.visible = true;
       slot.holder.position.set(a.x, sim.groundY(a.x, a.z), a.z);
       slot.holder.rotation.y = a.yaw;
-      const baseAnim = a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 1.2 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle');
-      this.setAnim(slot, baseAnim, a.speed > 1.2 ? Math.min(2.6, a.speed / 9.5) : 1);
+      const baseAnim = a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 0.5 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle');
+      this.setAnim(slot, baseAnim, a.speed > 0.5 ? Math.max(0.65, Math.min(2.3, a.speed / 3.2)) : 1);
       slot.animator.update(dt);
-      if (slot.dress.mask) slot.dress.mask.visible = (slot.role === 'piou' || sim.state.maskOn);
+      if (slot.dress.mask) slot.dress.mask.visible = false;
       // Ombres uniquement pour les plus proches (optimisation GPU)
       const near = Math.hypot(a.x - camPos.x, a.z - camPos.z) < 55;
       for (const m of slot._meshes) m.castShadow = near;
@@ -361,14 +385,31 @@ export class CharacterSystem {
       slot.holder.rotation.y = c.yaw;
       if (c.state === 'down') {
         // CRS neutralisé au sol (assis ou allongé, fatigué)
-        slot.holder.position.y = gy - 1.25;
-        slot.holder.rotation.x = -0.95;
+        slot.holder.position.y = gy - 0.45;
+        slot.holder.rotation.x = -0.72;
       } else {
         slot.holder.rotation.x = 0;
       }
-      const anim = c.state === 'down' ? 'idle' : c.speed > 1.0 ? 'walk' : (c.state === 'defensive' ? 'idle' : 'walk');
-      this.setAnim(slot, anim, c.speed > 1.0 ? Math.min(2.7, c.speed / 9.5) : 1);
+      const anim = c.state === 'down' ? 'idle' : c.speed > 0.4 ? 'walk' : 'idle';
+      this.setAnim(slot, anim, c.speed > 0.4 ? Math.max(0.6, Math.min(2.4, c.speed / 3.2)) : 1);
       slot.animator.update(dt);
+      if (slot.headBone && slot.crsProps.helmetGroup) {
+        slot.holder.updateMatrixWorld(true);
+        const hp = this._hpTmp || (this._hpTmp = new THREE.Vector3());
+        slot.headBone.getWorldPosition(hp);
+        slot.holder.worldToLocal(hp);
+        slot.crsProps.helmetGroup.position.set(hp.x, hp.y, hp.z + 0.004);
+      }
+      if (slot.leftHand) {
+        const lp = this._lpTmp || (this._lpTmp = new THREE.Vector3());
+        slot.leftHand.getWorldPosition(lp); slot.holder.worldToLocal(lp);
+        slot.crsProps.shield.position.set(lp.x + 0.035, lp.y + 0.05, lp.z + 0.165);
+      }
+      if (slot.rightHand) {
+        const rp = this._rpTmp || (this._rpTmp = new THREE.Vector3());
+        slot.rightHand.getWorldPosition(rp); slot.holder.worldToLocal(rp);
+        slot.crsProps.baton.position.set(rp.x, rp.y + 0.15, rp.z + 0.05);
+      }
       slot.crsProps.shield.visible = c.state === 'defensive' || c.state === 'charge';
       slot.crsProps.shield.rotation.x = c.state === 'charge' ? 0.15 : 0;
       const speakingCRS = speakingChar === 'crs';
@@ -383,7 +424,7 @@ export class CharacterSystem {
       const w = sim.wounded[i];
       if (!w || w.rescued) { slot.holder.visible = false; continue; }
       slot.holder.visible = true;
-      slot.holder.position.set(w.x, sim.groundY(w.x, w.z) + 0.55, w.z);
+      slot.holder.position.set(w.x, sim.groundY(w.x, w.z) + 0.16, w.z);
       slot.holder.rotation.y = w.yaw || 0.4;
       slot.bodyPivot.rotation.x = -Math.PI / 2 + 0.18; // allongé sur le dos
       this.setAnim(slot, 'idle', 0.5);
@@ -395,42 +436,32 @@ export class CharacterSystem {
   }
 
   _syncDistant(sim, time) {
+    // Plus aucune silhouette géométrique factice : uniquement les modèles humains articulés.
+    if (this.distBodies && this.distBodies.visible) { this.distBodies.visible = false; this.distHeads.visible = false; }
     const d = this._dummy;
-    const cx = sim.crowdCenter.x, cz = sim.crowdCenter.z;
-    const spread = sim.state.cortege < 30 ? 85 : 42;
-    const move = sim.cortegeUnified ? time * 0.4 : time * 0.12;
-    for (let i = 0; i < this.distCount; i++) {
-      const golden = i * 2.399963;
-      const rad = Math.sqrt((i + 0.5) / this.distCount) * spread;
-      const drift = (i % 7 === 0) ? (time * 3.2 + i * 11) % 60 : (time * 0.6) % 20;
-      let x = cx + Math.cos(golden + time * 0.04) * rad;
-      let z = cz + Math.sin(golden + time * 0.04) * rad - drift * 0.4;
-      const wp = this.nav.isWalkable(x, z, false) ? { x, z } : { x: cx, z: cz };
-      const bob = Math.abs(Math.sin(time * 5 + i)) * 0.18;
-      d.position.set(wp.x, this.simGroundY(wp.x, wp.z) + bob, wp.z);
-      d.rotation.set(0, Math.atan2(sim.objectivePoint.x - wp.x, sim.objectivePoint.z - wp.z), 0);
-      d.scale.setScalar(1);
-      d.updateMatrix();
-      this.distBodies.setMatrixAt(i, d.matrix);
-      this.distHeads.setMatrixAt(i, d.matrix);
-    }
-    this.distBodies.instanceMatrix.needsUpdate = true;
-    this.distHeads.instanceMatrix.needsUpdate = true;
-
+    const carriers = sim.allies.filter(a => a && !a.removed && a.state !== 'down').slice(2, 2 + this.flagCount);
     for (let i = 0; i < this.flagCount; i++) {
-      const ang = (i / this.flagCount) * Math.PI * 2 + 0.4;
-      const rad = 12 + (i % 3) * 14;
-      const fx = cx + Math.cos(ang + time * 0.03) * rad;
-      const fz = cz + Math.sin(ang + time * 0.03) * rad;
-      d.position.set(fx, this.simGroundY(fx, fz), fz);
-      d.rotation.set(0, time * 0.1 + i, Math.sin(time * 2.2 + i) * 0.06);
-      d.updateMatrix();
+      const a = carriers[i];
+      if (!a) {
+        d.position.set(0, -500, 0); d.scale.setScalar(0.0001); d.rotation.set(0, 0, 0); d.updateMatrix();
+        this.flagPoles.setMatrixAt(i, d.matrix); this.flagCloths.setMatrixAt(i, d.matrix);
+        continue;
+      }
+      // Hampe tenue sur le flanc gauche du manifestant, drapeau au-dessus du cortège
+      const lx = Math.cos(a.yaw) * -0.26, lz = -Math.sin(a.yaw) * -0.26;
+      const px = a.x + lx, pz = a.z + lz, gy = this.simGroundY(a.x, a.z);
+      d.position.set(px, gy, pz);
+      d.rotation.set(0, a.yaw + Math.sin(time * 1.8 + i) * 0.14, 0.06);
+      d.scale.setScalar(1); d.updateMatrix();
       this.flagPoles.setMatrixAt(i, d.matrix);
+      // Tissu en haut de hampe
+      d.position.set(px, gy, pz); d.updateMatrix();
       this.flagCloths.setMatrixAt(i, d.matrix);
     }
     this.flagPoles.instanceMatrix.needsUpdate = true;
     this.flagCloths.instanceMatrix.needsUpdate = true;
   }
+
 
   simGroundY(x, z) { return this.nav.groundY(x, z); }
 }

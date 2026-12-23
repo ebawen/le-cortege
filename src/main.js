@@ -6,7 +6,7 @@ import { CharacterSystem, TARGET_H } from './characters.js';
 import { Simulation, PROJ_TYPES, CHOICES_DATA } from './sim.js';
 import { UIManager } from './ui.js';
 
-const BASE_FOV = 66; // degrés (avec masque : -30 % = 46,2°)
+const BASE_FOV = 60; // degrés (avec masque : -30 % = 46,2°)
 
 class GameApp {
   constructor() {
@@ -15,8 +15,8 @@ class GameApp {
     this.currentLevel = 1;
     this.keys = new Set();
     this.camYaw = 0;
-    this.camPitch = 0.22;
-    this.camDist = 14.5;
+    this.camPitch = 0.05;
+    this.camDist = 4.35;
     this.sens = 1;
     this.pointerLocked = false;
     this.dragging = false;
@@ -42,7 +42,7 @@ class GameApp {
       const rname = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
       this.softwareGL = /SwiftShader|llvmpipe|Software/i.test(rname);
     } catch (e) { this.softwareGL = false; }
-    if (this.softwareGL) { renderer.shadowMap.enabled = false; renderer.setPixelRatio(1); }
+    if (this.softwareGL) { renderer.setPixelRatio(1); }
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 0.4, 3000);
@@ -51,6 +51,7 @@ class GameApp {
       this.camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
+    window.addEventListener('wheel', (e) => { if (this.mode === 'play') this.camDist = Math.max(3.2, Math.min(8.5, this.camDist + e.deltaY * 0.004)); }, { passive: true });
 
     this.audio = new AudioManager();
     this.clock = performance.now();
@@ -98,6 +99,7 @@ class GameApp {
     this.sim.hooks.onLevelComplete = (n) => this.onLevelComplete(n);
     this.sim.hooks.onGameOver = (why) => this.onGameOver(why);
     this.sim.hooks.onChoiceOpen = (ch) => this.onChoiceOpen(ch);
+    this.sim.hooks.onChoiceClosed = () => { this.ui.closeChoice(); this.sim.pendingChoice = null; };
     this.sim.hooks.onEnding = (e) => this.onEnding(e);
 
     // Placer Sacha en démo sur la Place de la Révolution pour l'écran titre
@@ -206,13 +208,13 @@ class GameApp {
       if (this.mode !== 'play') return;
       if (this.pointerLocked) {
         this.camYaw -= (e.movementX || 0) * 0.0023 * this.sens;
-        this.camPitch = Math.max(-0.22, Math.min(0.92, this.camPitch + (e.movementY || 0) * 0.002 * this.sens));
+        this.camPitch = Math.max(-0.22, Math.min(0.65, this.camPitch + (e.movementY || 0) * 0.002 * this.sens));
       } else if (this.dragging) {
         const dx = e.clientX - this.dragStart.x, dy = e.clientY - this.dragStart.y;
         this.dragMoved = Math.max(this.dragMoved, Math.hypot(dx, dy));
         if (this._lastMove) {
           this.camYaw -= (e.clientX - this._lastMove.x) * 0.0045 * this.sens;
-          this.camPitch = Math.max(-0.22, Math.min(0.92, this.camPitch + (e.clientY - this._lastMove.y) * 0.0035 * this.sens));
+          this.camPitch = Math.max(-0.22, Math.min(0.65, this.camPitch + (e.clientY - this._lastMove.y) * 0.0035 * this.sens));
         }
         this._lastMove = { x: e.clientX, y: e.clientY };
       }
@@ -305,9 +307,19 @@ class GameApp {
     this.ui.show('credits');
   }
 
+  _setShadows(val) {
+    this.renderer.shadowMap.enabled = val;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.scene.traverse(o => {
+      if (!o.material) return;
+      const arr = Array.isArray(o.material) ? o.material : [o.material];
+      arr.forEach(mt => { mt.needsUpdate = true; });
+    });
+  }
+
   applyOption(key, val) {
     if (key === 'sens') { this.sens = val; return; }
-    if (key === 'shadows') { this.renderer.shadowMap.enabled = !!val; return; }
+    if (key === 'shadows') { this._setShadows(!!val); return; }
     this.audio.volumes[key] = val;
     this.audio.setVolumes(this.audio.volumes);
     if (this.audio.current) this.audio.current.audio.volume = this.audio.volumes.voice * this.audio.volumes.master;
@@ -340,6 +352,7 @@ class GameApp {
   }
 
   openTransition(n) {
+    this._snapNext = true;
     this.currentLevel = n;
     this.mode = 'transition';
     this.sim.paused = true;
@@ -374,13 +387,16 @@ class GameApp {
     this.ui.show('play');
     this.sim.beginPlay();
     this._tryLockPointer();
+      this.camYaw = Math.atan2(this.sim.objectivePoint.x - this.sim.player.x, this.sim.objectivePoint.z - this.sim.player.z);
+    this._snapCameraBehindPlayer();
   }
 
   onLevelComplete(n) {
     this.mode = 'transition_wait';
     if (document.pointerLockElement) document.exitPointerLock();
+    const sid = this.sim._sessionId;
     setTimeout(() => {
-      if (this.sim.ended) return;
+      if (this.sim.ended || sid !== this.sim._sessionId || this.mode !== 'transition_wait') return;
       this.openTransition(n + 1);
     }, 3200);
   }
@@ -404,9 +420,7 @@ class GameApp {
   }
 
   onChoiceOpen(ch) {
-    if (this.mode !== 'play') return;
     this.ui.openChoice(ch);
-    if (document.pointerLockElement) document.exitPointerLock();
   }
 
   applyChoice(opt) {
@@ -441,7 +455,7 @@ class GameApp {
 
   _updatePlayerMovement(dt) {
     const s = this.sim;
-    if (this.mode !== 'play' || this.sim.pendingChoice || s.paused) return;
+    if (this.mode !== 'play' || s.paused) return;
     const f = (this.keys.has('KeyW') || this.keys.has('KeyZ') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
     const r = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyQ') || this.keys.has('KeyA') ? 1 : 0);
     // Repère caméra : forward = (sin(camYaw), cos(camYaw)), right = (cos(camYaw), -sin(camYaw)) ou (-cos? vérifions)
@@ -458,9 +472,37 @@ class GameApp {
     }
   }
 
+  _camTargetPosition() {
+    const ps = this.sim.player;
+    const gy = this.nav.groundY(ps.x, ps.z);
+    const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw);
+    const rx = -Math.cos(this.camYaw), rz = Math.sin(this.camYaw);
+    const ty = gy + 1.40;
+    const shoulder = 0.48;
+    const cosP = Math.cos(this.camPitch), sinP = Math.sin(this.camPitch);
+    const cx = ps.x - fx * this.camDist * cosP + rx * shoulder;
+    const cz = ps.z - fz * this.camDist * cosP + rz * shoulder;
+    const cy = ty + 0.30 + sinP * this.camDist * 0.9;
+    return { cx, cy, cz, ty, rx, rz, fx, fz };
+  }
+
+  _snapCameraBehindPlayer() {
+    if (!this.sim) return;
+    const t = this._camTargetPosition();
+    this.camera.position.set(t.cx, Math.max(this.nav.groundY(t.cx, t.cz) + 0.5, t.cy), t.cz);
+    const ps = this.sim.player;
+    this.camera.lookAt(ps.x + t.fx * 18, t.ty + 0.2 - this.camPitch * 18, ps.z + t.fz * 18);
+    this._lastCamPX = ps.x; this._lastCamPZ = ps.z;
+  }
+
   _updateCamera(dt) {
+    if (window.__MANUAL_CAM) {
+      const mc = window.__MANUAL_CAM;
+      this.camera.position.set(mc.pos[0], mc.pos[1], mc.pos[2]);
+      this.camera.lookAt(mc.look[0], mc.look[1], mc.look[2]);
+      return;
+    }
     if (this.mode === 'title' || this.mode === 'loader' || (this.mode === 'options' && this.ui.prevScreen === 'title')) {
-      // Vue aérienne douce sur la Place de la Révolution pendant le menu
       const t = performance.now() * 0.00012;
       const cx = -295, cz = -520, gy = this.nav.groundY(cx, cz);
       this.camera.position.set(cx + Math.cos(t) * 68, gy + 34, cz + Math.sin(t) * 68);
@@ -469,26 +511,21 @@ class GameApp {
       return;
     }
     const ps = this.sim.player;
-    const gy = this.nav.groundY(ps.x, ps.z);
-    const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw);
-    const rx = -Math.cos(this.camYaw), rz = Math.sin(this.camYaw);
-    const ty = gy + 4.4;
-    const shoulder = 2.3;
-    const cx = ps.x - fx * this.camDist * Math.cos(this.camPitch) + rx * shoulder;
-    const cz = ps.z - fz * this.camDist * Math.cos(this.camPitch) + rz * shoulder;
-    const cy = ty + 3.2 + Math.sin(this.camPitch) * this.camDist * 1.15;
-
-    const safe = this.nav.cameraSafe(ps.x + rx * 1.2, ty, ps.z + rz * 1.2, cx, cy, cz);
-    // Lissage de position caméra
-    const k = Math.min(1, dt * 16);
+    if (this._lastCamPX === undefined || Math.hypot(ps.x - this._lastCamPX, ps.z - this._lastCamPZ) > 12 || this.mode === 'play' && this._snapNext) {
+      this._snapNext = false;
+      this._snapCameraBehindPlayer();
+    }
+    this._lastCamPX = ps.x; this._lastCamPZ = ps.z;
+    const t = this._camTargetPosition();
+    const safe = this.nav.cameraSafe(ps.x, t.ty, ps.z, t.cx, t.cy, t.cz);
+    const k = Math.min(1, dt * 18);
     this.camera.position.x += (safe.x - this.camera.position.x) * k;
     this.camera.position.y += (safe.y - this.camera.position.y) * k;
     this.camera.position.z += (safe.z - this.camera.position.z) * k;
-    const minY = this.nav.groundY(this.camera.position.x, this.camera.position.z) + 3.0;
+    const minY = this.nav.groundY(this.camera.position.x, this.camera.position.z) + 0.45;
     if (this.camera.position.y < minY) this.camera.position.y = minY;
 
-    this.camera.lookAt(ps.x + fx * 14, ty + 0.5 - this.camPitch * 8, ps.z + fz * 14);
-    // Masque : champ de vision réduit de 30 %
+    this.camera.lookAt(ps.x + t.fx * 18, t.ty + 0.2 - this.camPitch * 18, ps.z + t.fz * 18);
     const targetFov = this.sim.state.maskOn ? BASE_FOV * 0.7 : BASE_FOV;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) { this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 12); this.camera.updateProjectionMatrix(); }
   }
@@ -504,6 +541,7 @@ class GameApp {
   }
 
   _step(dtReal) {
+    if (this.audio) this.audio.update(dtReal);
     if (this.sim) {
       this.sim.update(dtReal);
       this._updatePlayerMovement(dtReal);
@@ -524,7 +562,8 @@ class GameApp {
     return {
       get ready() { return !!self.ready; },
       get mode() { return self.mode; },
-      sim: self.sim, audio: self.audio, ui: self.ui, chars: self.chars, world: self.world, camera: self.camera, nav: self.nav,
+      get currentLevel() { return self.currentLevel; },
+      sim: self.sim, audio: self.audio, ui: self.ui, chars: self.chars, world: self.world, camera: self.camera, nav: self.nav, _app: self,
       startNewGame: () => self.startNewGame(),
       startLevelDirect(n) {
         self.sessionActive = true; self.currentLevel = n;
@@ -533,6 +572,8 @@ class GameApp {
         self.mode = 'play'; self.sim.paused = false;
         self.ui.show('play');
         self.sim.beginPlay();
+        self.camYaw = Math.atan2(self.sim.objectivePoint.x - self.sim.player.x, self.sim.objectivePoint.z - self.sim.player.z);
+        self._snapCameraBehindPlayer();
       },
       continueTransition: () => self.continueFromTransition(),
       setTimeScale(s) { self.sim.timeScale = s; },

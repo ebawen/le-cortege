@@ -1,13 +1,13 @@
 // Simulation — La Boucle : Le Cortège
 // Mécaniques conformes au cahier des charges : 6 barres, foule, CRS, gaz, projectiles, barricades, choix moraux, 3 fins.
 
-export const SCALE_U_PER_M = 2.886; // 1 personne de 1,75 m = 5,05 unités monde
+export const SCALE_U_PER_M = 1.0; // 1 personne de 1,75 m = 5,05 unités monde
 
 export const PROJ_TYPES = {
-  mortar: { label: 'Mortier', max: 3, dmg: 62, aoe: 11, tFly: 1.45, grav: 38, range: 115, violence: 15, solidariteCost: 3 },
-  stone:  { label: 'Pavé', max: 10, dmg: 25, aoe: 3.5, tFly: 0.85, grav: 26, range: 95, violence: 5, solidariteCost: 1 },
-  bottle: { label: 'Bouteille', max: 5, dmg: 24, aoe: 8, tFly: 1.15, grav: 32, range: 85, violence: 9, solidariteCost: 2, fire: true },
-  bin:    { label: 'Poubelle', max: 2, dmg: 88, aoe: 8.5, tFly: 1.5, grav: 40, range: 62, violence: 12, solidariteCost: 2 },
+  mortar: { key: 'mortar', label: 'Mortier d’artifice', max: 3, dmg: 50, aoe: 5.2, grav: 14, range: 32, tFly: 1.0, violence: 15, solidariteCost: 3, keyNum: 3 },
+  stone:  { key: 'stone', label: 'Pavé', max: 10, dmg: 22, aoe: 1.3, grav: 14, range: 26, tFly: 0.85, violence: 5, solidariteCost: 1, keyNum: 4 },
+  bottle: { key: 'bottle', label: 'Bouteille incendiaire', max: 5, dmg: 18, aoe: 3.2, grav: 14, range: 23, tFly: 0.95, violence: 9, solidariteCost: 2, fire: true, keyNum: 5 },
+  bin:    { key: 'bin', label: 'Poubelle', max: 2, dmg: 46, aoe: 3.8, grav: 14, range: 13, tFly: 1.05, violence: 12, solidariteCost: 2, keyNum: 6 },
 };
 
 export const PHASE_SUMS_MIN = [5, 6, 6, 6, 7];
@@ -95,7 +95,7 @@ export class Simulation {
   _initPools() {
     this.allies = Array.from({ length: 34 }, (_, i) => ({
       id: i, x: 0, z: 0, yaw: 0, speed: 0, anim: 'idle', removed: false, state: 'follow',
-      offA: (i * 2.39996) % (Math.PI * 2), offR: 7 + (i % 6) * 4.3, helpTarget: -1, throwCd: 2 + (i % 7),
+      offA: (i * 2.39996) % (Math.PI * 2), offR: 2.2 + (i % 4) * 1.05, helpTarget: -1, throwCd: 2 + (i % 7),
     }));
     this.crs = Array.from({ length: 28 }, (_, i) => ({
       id: i, active: i < 12, x: 0, z: 0, yaw: 0, speed: 0, state: 'defensive', hp: 100, downTimer: 0, captain: i === 0, batonCd: 1,
@@ -109,9 +109,15 @@ export class Simulation {
   }
 
   get groundY() { return (x, z) => this.nav.groundY(x, z); }
+  _later(ms, fn) {
+    if (!this._simTimers) this._simTimers = [];
+    this._simTimers.push({ at: this.time + Math.max(0, ms) / 1000, sid: this._sessionId, fn });
+  }
+
   groundYAt(x, z) { return this.nav.groundY(x, z); }
 
   startLevel(n, opts = {}) {
+    this._sessionId = (this._sessionId || 0) + 1;
     const keep = this.state;
     this.levelNum = n;
     keep.levelReachedMax = Math.max(keep.levelReachedMax, n);
@@ -126,6 +132,7 @@ export class Simulation {
     this._berthelotOffsetN5 = 0;
     this.paused = false;
     this.pendingChoice = null;
+    this._simTimers = []; this._choiceDeadline = 0; this._phaseStartTime = this.time;
     this.choicesTriggered = new Set(opts.keepChoices ? keep.choices.map(c => c.id) : []);
     this.wounded = [];
     this.gasZones = [];
@@ -138,7 +145,7 @@ export class Simulation {
     this.orderChargeTimer = 0;
     this.policeOrderCd = 9;
     this.repliTimer = 0;
-    this.gasSpawnTimer = n === 2 ? 3 : 11;
+    this.gasSpawnTimer = n === 2 ? 12 : 24;
     this.lbdTimer = 8;
     this.sloganTimer = 7;
     this.banterTimer = 15;
@@ -155,7 +162,7 @@ export class Simulation {
     const st = this.routeData.start;
     this._placeAtSafe(st[0], st[1]);
     this.checkpoint = { x: this.player.x, z: this.player.z, phaseIdx: 0 };
-    this.objectivePoint = { x: this.routeData.phases[0][0], z: this.routeData.phases[0][1], radius: 30 };
+    this.objectivePoint = { x: this.routeData.phases[0][0], z: this.routeData.phases[0][1], radius: 15 };
     this._setupAlliesAndCRS(true);
     this._spawnLevelPickups();
 
@@ -167,12 +174,12 @@ export class Simulation {
   }
 
   beginPlay() {
+    this._later(13000, () => { if (this.levelNum === 1) this.audio && this.audio.speakCooldown('camille_03', 20); });
+    if (this.levelNum === 5) this._later(16000, () => { if (this.levelNum === 5) this.audio && this.audio.speakCooldown('sacha_09', 20); });
     if (this.audio) {
       const lv = this.data.levels.find(l => l.n === this.levelNum);
       this.audio.playLevelMusic(this.levelNum);
-      if (lv) this.audio.speak(lv.objAudio, { priority: true, subtitleText: lv.objective });
-      if (this.levelNum === 1) setTimeout(() => { if (!this.ended && this.levelNum === 1) this.audio.speak('camille_03'); }, 9500);
-      if (this.levelNum === 5) setTimeout(() => { if (!this.ended && this.levelNum === 5) { this.audio.speak('sacha_09'); } }, 10500);
+      if (lv) this.audio.speak(lv.objAudio, { priority: true });
     }
   }
 
@@ -188,35 +195,43 @@ export class Simulation {
   }
 
   _setupAlliesAndCRS(initial) {
-    const cx = this.player.x, cz = this.player.z;
-    for (const a of this.allies) {
-      a.removed = false; a.helpTarget = -1; a.state = 'follow';
-      const rad = a.offR;
-      const ang = a.offA + this.levelNum;
-      const px = cx + Math.cos(ang) * rad, pz = cz + Math.sin(ang) * rad;
-      const ok = this.nav.isWalkable(px, pz, false) ? { x: px, z: pz } : { x: cx, z: cz };
+    const nAllies = [22, 26, 28, 30, 30][this.levelNum - 1];
+    while (this.allies.length < 34) this.allies.push({ id: this.allies.length, offA: 0, offR: 4 });
+    for (let i = 0; i < this.allies.length; i++) {
+      const a = this.allies[i];
+      a.offA = (i / nAllies) * Math.PI * 2 + (i % 2) * 0.35;
+      a.offR = 2.1 + (i % 4) * 1.0;
+      a.active = i < nAllies; a.removed = i >= nAllies;
+      a.speed = 0; a.throwCd = 3 + (i % 5); a.anim = 'idle';
+      const ax = this.player.x + Math.cos(a.offA) * a.offR;
+      const az = this.player.z + Math.sin(a.offA) * a.offR;
+      const ok = this.nav.isWalkable(ax, az, false) ? { x: ax, z: az } : { x: this.player.x, z: this.player.z };
       a.x = ok.x; a.z = ok.z; a.yaw = this.player.yaw;
+      a.state = 'follow';
     }
+    const cx = this.player.x, cz = this.player.z;
     this.crowdCenter = { x: cx, z: cz };
-    const nActive = [12, 17, 19, 24, 28][this.levelNum - 1];
+    const nActive = [14, 18, 20, 24, 28][this.levelNum - 1];
     const nextPh = this.routeData.phases[0];
     const dirAng = Math.atan2(nextPh[0] - cx, nextPh[1] - cz);
     for (let i = 0; i < this.crs.length; i++) {
       const c = this.crs[i];
       c.active = i < nActive;
       c.hp = 100; c.state = 'defensive'; c.downTimer = 0; c.speed = 0; c.batonCd = 1;
-      const row = i === 0 ? -9 : (i % 2) * 5;
-      const lat = ((i % 2 === 0 ? i : -i) * 3.1);
-      // ligne de CRS positionnée vers l'objectif courant
-      const d = 46 + row;
-      let lx = cx + Math.sin(dirAng) * d + Math.cos(dirAng) * lat * 1.9;
-      let lz = cz + Math.cos(dirAng) * d - Math.sin(dirAng) * lat * 1.9;
-      const fx = this.nav.isWalkable(lx, lz, false) ? lx : cx + Math.sin(dirAng) * 22;
-      const fz = this.nav.isWalkable(lx, lz, false) ? lz : cz + Math.cos(dirAng) * 22;
-      c.x = fx; c.z = fz; c.yaw = dirAng + Math.PI;
+      c.captain = (i === 0);
+      const cols = Math.max(4, Math.floor(Math.sqrt(nActive) * 2));
+      const col = i % cols, row = Math.floor(i / cols);
+      const lat = (col - (cols - 1) / 2) * 1.35;
+      const d = 26 + row * 1.4;
+      let lx = cx + Math.sin(dirAng) * d + Math.cos(dirAng) * lat;
+      let lz = cz + Math.cos(dirAng) * d - Math.sin(dirAng) * lat;
+      if (!this.nav.isWalkable(lx, lz, false)) {
+        lx = cx + Math.sin(dirAng) * 16; lz = cz + Math.cos(dirAng) * 16;
+      }
+      c.x = lx; c.z = lz; c.yaw = dirAng + Math.PI;
     }
     if (this.audio) {
-      setTimeout(() => { if (!this.ended && !this.paused) this.audio.speakCooldown('crs_01', 25); }, 2800);
+      this._later(3800, () => { if (!this.ended && !this.paused) this.audio.speakCooldown('crs_01', 28); });
     }
   }
 
@@ -248,15 +263,15 @@ export class Simulation {
   // Déplacement ZQSD/WASD (dx, dz vecteur monde non normalisé, magnitude 0..1)
   applyMove(dx, dz, sprint, dt) {
     const p = this.player;
-    if (this.ended || this.paused || this.pendingChoice) { p.speed = 0; return; }
+    if (this.ended || this.paused) { p.speed = 0; return; }
     const mag = Math.min(1, Math.hypot(dx, dz));
     if (mag > 0.01) { p.dirX = dx / mag; p.dirZ = dz / mag; p.yaw = Math.atan2(dx, dz); }
 
     let vx = 0, vz = 0;
     if (p.dodging) {
-      vx = p.dirX * 44; vz = p.dirZ * 44;
+      vx = p.dirX * 12.5; vz = p.dirZ * 12.5;
     } else if (mag > 0.01) {
-      const spd = sprint ? 22.5 : 14.5;
+      const spd = sprint ? 6.2 : 3.3;
       vx = (dx / mag) * spd * mag; vz = (dz / mag) * spd * mag;
     }
     vx += p.knockVx; vz += p.knockVz;
@@ -269,7 +284,7 @@ export class Simulation {
     p._lx = p.x; p._lz = p.z;
 
     // Contact direct avec la grille de la Préfecture (N5)
-    if (this.levelNum === 5 && Math.hypot(p.x - (-407.5), p.z - 258) < 26) {
+    if (this.levelNum === 5 && Math.hypot(p.x - (-407.5), p.z - 258) < 12) {
       this.state.grilleReached = true;
     }
   }
@@ -278,7 +293,7 @@ export class Simulation {
 
   dodge() {
     const p = this.player;
-    if (p.dodgeCd > 0 || this.paused || this.ended || this.pendingChoice) return false;
+    if (p.dodgeCd > 0 || this.paused || this.ended) return false;
     p.dodging = true; p.dodgeTimer = 0.34; p.dodgeCd = 1.05; p.invuln = Math.max(p.invuln, 0.62);
     if (this.audio) this.audio.sfx('foule', 0.35);
     return true;
@@ -287,18 +302,18 @@ export class Simulation {
   throwProjectile(type, targetX, targetZ, fromNpc = false, origin = null) {
     const spec = PROJ_TYPES[type];
     if (!spec) return false;
-    if (this.paused || this.ended || this.pendingChoice) return false;
+    if (this.paused || this.ended) return false;
     if (!fromNpc) {
       if (this.state.inv[type] <= 0) return false;
       this.state.inv[type] -= 1;
     }
     const ox = origin ? origin.x : this.player.x, oz = origin ? origin.z : this.player.z;
-    const oy = (origin && origin.y) || this.nav.groundY(ox, oz) + 4.0;
+    const oy = (origin && origin.y) || this.nav.groundY(ox, oz) + 1.45;
     let tx = targetX, tz = targetZ;
     let ddx = tx - ox, ddz = tz - oz;
     const dist = Math.hypot(ddx, ddz) || 1;
     if (dist > spec.range) { tx = ox + ddx / dist * spec.range; tz = oz + ddz / dist * spec.range; }
-    const T = spec.tFly;
+    const dUse = Math.min(dist, spec.range); const T = Math.max(0.35, Math.min(1.5, dUse / 24));
     const gy = this.nav.groundY(tx, tz);
     const vy = (gy - oy + 0.5 * spec.grav * T * T) / T;
     const proj = {
@@ -326,10 +341,10 @@ export class Simulation {
   }
 
   interact() {
-    if (this.paused || this.ended || this.pendingChoice) return false;
+    if (this.paused || this.ended) return false;
     const p = this.player, st = this.state;
     // 1. Aider un blessé à proximité
-    let bw = null, bd = 10;
+    let bw = null, bd = 3.6;
     for (const w of this.wounded) {
       if (w.rescued) continue;
       const d = Math.hypot(w.x - p.x, w.z - p.z);
@@ -340,7 +355,7 @@ export class Simulation {
     // 2. Ramasser sérum / masque au sol
     for (const pk of this.pickups) {
       if (pk.taken) continue;
-      if (Math.hypot(pk.x - p.x, pk.z - p.z) < 9) {
+      if (Math.hypot(pk.x - p.x, pk.z - p.z) < 3.2) {
         pk.taken = true;
         if (pk.kind === 'mask') { st.maskOwned = true; st.maskOn = true; }
         else if (st.souffle < 78) st.souffle = clamp(st.souffle + 30, 0, 100);
@@ -351,22 +366,22 @@ export class Simulation {
     }
 
     // 3. Parler à un CRS proche et isolé (apaisement si le CRS n'est pas en pleine charge folle)
-    let nearest = null, nd = 15;
+    let nearest = null, nd = 6.0;
     for (const c of this.crs) {
       if (!c.active || c.state === 'down') continue;
       const d = Math.hypot(c.x - p.x, c.z - p.z);
       if (d < nd) { nd = d; nearest = c; }
     }
     if (nearest) {
-      const closeCount = this.crs.filter(c => c.active && c.state !== 'down' && Math.hypot(c.x - nearest.x, c.z - nearest.z) < 18).length;
+      const closeCount = this.crs.filter(c => c.active && c.state !== 'down' && Math.hypot(c.x - nearest.x, c.z - nearest.z) < 9).length;
       if (nearest.captain || closeCount <= 3 || st.violence < 35) {
         st.violence = clamp(st.violence - 12, 0, 100);
         st.solidarite = clamp(st.solidarite + 5, 0, 100);
         nearest.state = 'defensive'; nearest.calmUntil = this.time + 12;
         st.talkedCRS = true;
         if (this.audio) {
-          this.audio.speak('crs_03');
-          setTimeout(() => { if (!this.ended) this.audio.speak('rene_06'); }, 3600);
+          this.audio.speakCooldown('crs_03', 32);
+          this._later(3600, () => { if (!this.ended) this.audio.speak('rene_06'); });
         }
         return true;
       }
@@ -398,26 +413,26 @@ export class Simulation {
   }
 
   buildBarricade() {
-    if (this.paused || this.ended || this.pendingChoice) return false;
+    if (this.paused || this.ended) return false;
     const p = this.player;
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
-    const bx = p.x + fx * 6.5, bz = p.z + fz * 6.5;
+    const bx = p.x + fx * 2.8, bz = p.z + fz * 2.8;
     if (!this.nav.isWalkable(bx, bz, false)) return false;
     if (this.barricades.filter(b => b.hp > 0).length >= 6) return false;
     this.barricades.push({ x: bx, z: bz, yaw: p.yaw, hp: 140, maxHp: 140 });
     this.state.solidarite = clamp(this.state.solidarite + 4, 0, 100);
     this.state.cortege = clamp(this.state.cortege + 3, 0, 100);
-    if (this.audio) { this.audio.speak('sacha_08', { priority: true }); this.audio.sfx('poubelle', 0.8); }
+    if (this.audio) { this.audio.speakCooldown('sacha_08', 18); this.audio.sfx('poubelle', 0.8); }
     return true;
   }
 
   // QTE de rythme du cri de ralliement (Espace)
   qteKey() {
-    if (this.paused || this.ended || this.pendingChoice) return false;
+    if (this.paused || this.ended) return false;
     if (!this.qte.active) {
-      if (this.qteCd > 0) return false;
+      if (this.qteCd > 0 || this.phaseProgress >= 0.94 || this.pendingChoice) return false;
       this.qte = { active: true, beat: 0, t: 0, period: 1.25, hits: 0, windowHalf: 0.17 };
-      if (this.audio) { this.audio.sfx('foule', 0.75); this.audio.speak('foule_01', { priority: true, subtitleText: 'On est là ! On est là !' }); }
+      if (this.audio) { this.audio.sfx('foule', 0.75); this.audio.speak('foule_01'); }
       return true;
     }
     const q = this.qte;
@@ -441,7 +456,7 @@ export class Simulation {
     st.solidarite = clamp(st.solidarite + 4 + q.hits * 4, 0, 100);
     st.violence = clamp(st.violence - q.hits * 3, 0, 100);
     if (q.hits >= 2) {
-      if (this.audio) this.audio.speak('sacha_10', { priority: true });
+      if (this.audio) this.audio.speakCooldown('sacha_10', 20);
       this._playerTalkUntil = this.time + 3;
     } else if (this.audio) this.audio.speakCooldown('sacha_02', 15);
   }
@@ -450,6 +465,7 @@ export class Simulation {
   choose(opt) {
     const ch = this.pendingChoice;
     if (!ch) return null;
+    if (this.audio && this.audio.stopAllVoices) this.audio.stopAllVoices();
     const isA = opt === 'A' || opt === 1;
     const cid = ch.id;
     const st = this.state;
@@ -473,7 +489,7 @@ export class Simulation {
         if (isA) { st.refusedMortar = true; st.violence = Math.max(0, st.violence - 14); st.solidarite += 5; st.cortege += 5; st.mercyCount++; }
         else {
           st.inv.mortar += 1; // un mortier offert par les Piou-Piou
-          this.throwProjectile('mortar', this.player.x + Math.sin(this.player.yaw) * 45, this.player.z + Math.cos(this.player.yaw) * 45);
+          this.throwProjectile('mortar', this.player.x + Math.sin(this.player.yaw) * 22, this.player.z + Math.cos(this.player.yaw) * 22);
         }
         break;
       case 5: // second blessé
@@ -493,9 +509,8 @@ export class Simulation {
     this.pendingChoice = null;
     if (this.audio) {
       // Retour vocal immédiat correspondant au choix
-      if (isA) this.audio.speak(cid === 3 ? 'camille_01' : 'sacha_01', { priority: true });
-      else this.audio.speak(cid === 4 || cid === 6 ? 'camille_02' : 'piou_04', { priority: true });
-      setTimeout(() => { if (!this.ended) this.audio.speak('narr_checkpoint'); }, 4200);
+      // La conséquence vocale est lancée une fois le choix tranché (voir ci-dessous)
+      this._later(1800, () => { if (!this.ended && this.audio) this.audio.speakCooldown(isA ? (cid === 3 ? 'camille_01' : 'sacha_01') : (cid === 4 || cid === 6 ? 'camille_02' : 'piou_04'), 20); });
     }
     if (this.onChoiceDone) this.onChoiceDone(cid, opt);
     return opt;
@@ -521,7 +536,7 @@ export class Simulation {
 
   _rescueOneWounded() { this._healNearestWoundedOrSpawn(); }
 
-  spawnWoundedNear(px, pz) {
+  spawnWoundedNear(px, pz, silent = false) {
     this.wounded = this.wounded.filter(w => !w.rescued);
     if (this.wounded.length >= 6) return null;
     const freeSlot = this.allies.find(a => !a.removed && a.id >= 5);
@@ -529,13 +544,13 @@ export class Simulation {
     freeSlot.removed = true;
     const w = { id: Math.random(), allyIdx: freeSlot.id, x: freeSlot.x, z: freeSlot.z, yaw: Math.random() * 6.28, progress: 0, age: 0, rescued: false };
     this.wounded.push(w);
-    if (this.audio) this.audio.speakCooldown('sacha_05', 28);
+    if (this.audio && !silent) this.audio.speakCooldown('sacha_05', 28);
     return w;
   }
 
   spawnGasZone(x, z) {
     // Sphère de 5 à 10 mètres réels
-    const rMeters = 5 + Math.random() * 5;
+    const rMeters = 5 + Math.random() * 4;
     const r = rMeters * SCALE_U_PER_M;
     this.gasZones.push({ x, z, r, rMeters, life: 22, maxLife: 22 });
     if (this.gasZones.length > 14) this.gasZones.shift();
@@ -543,7 +558,7 @@ export class Simulation {
       this.audio.sfx('gaz', 0.85);
       this.audio.speakCooldown('crs_05', 22);
       this.audio.speakCooldown('sacha_03', 20, { priority: false });
-      if (Math.random() < 0.25) setTimeout(() => { if (!this.ended) this.audio.speakCooldown('rene_01', 50); }, 4500);
+      if (Math.random() < 0.25) this._later(4500, () => { if (!this.ended) this.audio.speakCooldown('rene_01', 50); });
     }
   }
 
@@ -572,7 +587,7 @@ export class Simulation {
       const e = this.computeEnding();
       this.hooks.onEnding && this.hooks.onEnding(e);
     } else {
-      if (this.audio) this.audio.speak('sacha_06', { priority: true });
+      // canal vocal unique : la narration de transition prend le relais sans coupure brutale
       this.hooks.onLevelComplete && this.hooks.onLevelComplete(this.levelNum);
     }
   }
@@ -597,13 +612,22 @@ export class Simulation {
     const dt = dtRaw * this.timeScale;
     if (this.paused || this.ended) return;
     // Si un choix moral est ouvert, on suspend le temps pour laisser écouter et décider
-    if (this.pendingChoice) return;
+    if (this.pendingChoice && this.time > this._choiceDeadline) {
+      this.pendingChoice = null;
+      if (this.hooks.onChoiceClosed) this.hooks.onChoiceClosed();
+      if (this.audio) this.audio.sfx('radio', 0.2);
+    }
     const st = this.state;
+    const p = this.player;
     st.reponse = 0; // Barre de Réponse toujours à zéro (running gag tragique)
-    if (this.levelNum === 5 && Math.hypot(p.x - (-407.5), p.z - 258) < 26) st.grilleReached = true;
+    if (this.levelNum === 5 && Math.hypot(p.x - (-407.5), p.z - 258) < 12) st.grilleReached = true;
 
     this.time += dt;
-    const p = this.player;
+    if (this._simTimers && this._simTimers.length) {
+      const due = this._simTimers.filter(t => t.sid === this._sessionId && t.at <= this.time);
+      this._simTimers = this._simTimers.filter(t => t.sid === this._sessionId && t.at > this.time);
+      for (const t of due) { if (!this.ended) { try { t.fn(); } catch (e) {} } }
+    }
     p.invuln = Math.max(0, p.invuln - dt);
     p.dodgeCd = Math.max(0, p.dodgeCd - dt);
     if (p.dodging) { p.dodgeTimer -= dt; if (p.dodgeTimer <= 0) p.dodging = false; }
@@ -658,18 +682,13 @@ export class Simulation {
     this._updateAllies(dt);
     this._updateCRS(dt);
 
-    // Progression de l'objectif de phase : Sacha doit être dans la zone (ou escorter près du centre du cortège)
     const op = this.objectivePoint;
     const distObj = Math.hypot(p.x - op.x, p.z - op.z);
     const inZone = distObj <= op.radius;
-    const phaseTarget = this.phaseDurations[this.phaseIdx];
-    if (inZone && st.cortege > 12) {
-      // Plus le cortège est uni, plus l'action collective avance vite
-      const unityFactor = st.cortege >= 60 ? 1.08 : st.cortege >= 35 ? 1.0 : 0.85;
-      this.phaseProgress = clamp(this.phaseProgress + (dt / phaseTarget) * unityFactor, 0, 1);
-    } else if (!inZone) {
-      this.phaseProgress = Math.max(0, this.phaseProgress - (dt / phaseTarget) * 0.12);
-    }
+    // Progression d'objectif : avancement régulier sur la durée nominale de l'étape (sans blocage possible)
+    const phaseTarget = this.phaseDurations[this.phaseIdx] || 60;
+    this.phaseProgress = clamp(this.phaseProgress + dt / phaseTarget, 0, 1);
+    if (inZone && st.cortege > 15) st.cortege = clamp(st.cortege + 0.06 * dt, 0, 100);
 
     // Événements périodiques (chants, gaz, LBD, blessés, réapprovisionnement, choix)
     this._timersAndEvents(dt, inZone);
@@ -707,7 +726,6 @@ export class Simulation {
     // Chansons partisanes : boucle quand cortège uni, coupées quand dispersé
     if (this.audio) {
       this.audio.setCortegeUnity(st.cortege);
-      if (this.audio.chantActive) this.audio.chant.volume = 0.42 * this.audio.volumes.music * this.audio.volumes.master;
     }
   }
 
@@ -727,7 +745,7 @@ export class Simulation {
     // Gaz tirés par les CRS
     this.gasSpawnTimer -= dt;
     if (this.gasSpawnTimer <= 0) {
-      const interval = [26, 12, 21, 18, 17][this.levelNum - 1];
+      const interval = [30, 17, 24, 22, 20][this.levelNum - 1];
       this.gasSpawnTimer = interval * (st.violence > 50 ? 0.75 : 1.1);
       const target = Math.random() < 0.55 ? { x: this.player.x + (Math.random() - 0.5) * 12, z: this.player.z + (Math.random() - 0.5) * 12 } : this.crowdCenter;
       this.spawnGasZone(target.x, target.z);
@@ -743,7 +761,7 @@ export class Simulation {
           const distP = Math.hypot(shooter.x - this.player.x, shooter.z - this.player.z);
           this.audio && this.audio.sfx('lbd', 0.8, distP * 0.4);
           this.audio && this.audio.speakCooldown('piou_07', 45);
-          if (distP < 85 && this.player.invuln <= 0 && Math.random() < 0.6) {
+          if (distP < 42 && this.player.invuln <= 0 && Math.random() < 0.6) {
             const dmg = st.violence > 80 ? 16 : 8;
             st.sante = clamp(st.sante - dmg, 0, 100); this._lastDamageAt = this.time;
           } else if (this.allies.length && Math.random() < 0.5) {
@@ -757,12 +775,12 @@ export class Simulation {
     this._woundTimer = (this._woundTimer || 16) - dt;
     if (this._woundTimer <= 0) {
       this._woundTimer = st.violence > 50 ? 18 : 30;
-      if (st.violence > 25 || inGas) this.spawnWoundedNear(this.crowdCenter.x, this.crowdCenter.z);
+      if (st.violence > 25 || inZone || this.playerInGas) this.spawnWoundedNear(this.crowdCenter.x, this.crowdCenter.z);
     }
 
     // Chants de la foule quand le cortège est uni + banter entre personnages
     this.sloganTimer -= dt;
-    if (this.sloganTimer <= 0) {
+    if (this.sloganTimer <= 0 && this.phaseProgress < 0.94 && !this.pendingChoice) {
       this.sloganTimer = 23 + Math.random() * 8;
       if (st.cortege >= 55) {
         const s = slogans[Math.floor(Math.random() * slogans.length)];
@@ -786,14 +804,14 @@ export class Simulation {
         const roll = Math.random();
         if (roll < 0.45 || st.violence > 35) {
           this.orderChargeTimer = 12;
-          this.audio && this.audio.speak('crs_04');
+          this.audio && this.audio.speakCooldown('crs_04', 32);
         } else if (roll < 0.72) {
-          this.audio && this.audio.speak('crs_08');
+          this.audio && this.audio.speakCooldown('crs_08', 32);
           this._reinforceCRS();
         } else if (roll < 0.86) {
-          this.audio && this.audio.speak('crs_02');
+          this.audio && this.audio.speakCooldown('crs_02', 32);
         } else {
-          this.audio && this.audio.speak('crs_09');
+          this.audio && this.audio.speakCooldown('crs_09', 32);
         }
       }
     }
@@ -809,12 +827,12 @@ export class Simulation {
       const ph = this.phaseIdx;
       if (this._lastPrefetPhase !== ph) {
         this._lastPrefetPhase = ph;
-        setTimeout(() => { if (!this.ended && this.levelNum === 5) this.audio && this.audio.speak(prefetLines[Math.min(3, ph)]); }, 6500);
+        this._later(6500, () => { if (!this.ended && this.levelNum === 5) this.audio && this.audio.speak(prefetLines[Math.min(3, ph)]); });
         if (ph >= 1) {
           const i1 = ((ph - 1) * 2 + (this._berthelotOffsetN5 || 0)) % 6;
           const i2 = (i1 + 1) % 6;
-          setTimeout(() => { if (!this.ended && this.levelNum === 5) this.audio && this.audio.speak(berthelotLines[i1]); }, 13500);
-          setTimeout(() => { if (!this.ended && this.levelNum === 5) this.audio && this.audio.speak(berthelotLines[i2]); }, 20500);
+          this._later(13500, () => { if (!this.ended && this.levelNum === 5) this.audio && this.audio.speak(berthelotLines[i1]); });
+          this._later(20500, () => { if (!this.ended && this.levelNum === 5) this.audio && this.audio.speak(berthelotLines[i2]); });
         }
       }
     } else if (this.levelNum === 1 && !this._berthelotN1Done && this.time > 95) {
@@ -822,8 +840,8 @@ export class Simulation {
       // Communiqué de la Mairie relayé par les radios de négociation
       if (this.audio) {
         this.audio.speak(berthelotLines[0]);
-        setTimeout(() => { if (!this.ended && this.levelNum === 1) this.audio.speak(berthelotLines[1]); }, 5000);
-        setTimeout(() => { if (!this.ended && this.levelNum === 1) this.audio.speak(berthelotLines[2]); }, 10000);
+        this._later(5000, () => { if (!this.ended && this.levelNum === 1) this.audio.speak(berthelotLines[1]); });
+        this._later(10000, () => { if (!this.ended && this.levelNum === 1) this.audio.speak(berthelotLines[2]); });
       }
     }
   }
@@ -832,29 +850,32 @@ export class Simulation {
     const st = this.state;
     this.phaseProgress = 0;
     const curPh = this.phaseIdx;
+    this._phaseStartTime = this.time;
     if (this.phaseIdx < this.phaseDurations.length - 1) {
       this.phaseIdx += 1;
       const np = this.routeData.phases[this.phaseIdx];
-      this.objectivePoint = { x: np[0], z: np[1], radius: 30 };
+      this.objectivePoint = { x: np[0], z: np[1], radius: 15 };
       // Checkpoint mis à jour à la position validée
       const doneP = this.routeData.phases[curPh];
       this.checkpoint = { x: doneP[0], z: doneP[1], phaseIdx: this.phaseIdx };
       st.cortege = clamp(st.cortege + 6, 0, 100);
       st.solidarite = clamp(st.solidarite + 6, 0, 100);
       st.souffle = clamp(st.souffle + 30, 0, 100);
-      if (this.audio) { this.audio.speak('narr_checkpoint'); setTimeout(() => { if (!this.ended && !this.pendingChoice && st.violence < 45) this.audio.speakCooldown('camille_05', 25); }, 4200); }
+      const sched = CHOICE_SCHEDULE[this.levelNum] || {};
+      const hasCh = sched[this.phaseIdx] !== undefined && !this.choicesTriggered.has(sched[this.phaseIdx]);
+      if (this.audio && !hasCh) { this.audio.speakCooldown('narr_checkpoint', 45); this._later(6500, () => { if (!this.ended && !this.pendingChoice && st.violence < 45) this.audio.speakCooldown('camille_05', 25); }); }
 
       // Choix moraux planifiés à l'entrée de cette phase
-      const sched = CHOICE_SCHEDULE[this.levelNum] || {};
       const cidIdx = sched[this.phaseIdx];
       if (cidIdx !== undefined && !this.choicesTriggered.has(cidIdx)) {
         this.choicesTriggered.add(cidIdx);
         const ch = CHOICES_DATA[cidIdx];
         this.pendingChoice = ch;
+        this._choiceDeadline = this.time + 25;
         // Quand le choix moral est lié à un blessé (1 ou 5), on fait apparaître concrètement la victime à côté de Sacha
-        if (cidIdx === 0 || cidIdx === 4) this.spawnWoundedNear(this.player.x + 4, this.player.z + 4);
-        this.audio && this.audio.speak(ch.audio, { priority: true });
-        setTimeout(() => { this.hooks.onChoiceOpen && this.hooks.onChoiceOpen(ch); }, 50);
+        if (cidIdx === 0 || cidIdx === 4) this.spawnWoundedNear(this.player.x + 4, this.player.z + 4, true);
+        if (this.audio) this.audio.speak(ch.audio, { priority: true });
+        this._later(50, () => { this.hooks.onChoiceOpen && this.hooks.onChoiceOpen(ch); });
       }
     } else {
       this._finishLevel();
@@ -910,9 +931,8 @@ export class Simulation {
       } else if (refusesFollow) {
         // Solidarité < 20 : les manifestants ne suivent plus le joueur
         a.state = 'hold';
-        tx = this.crowdCenter.x + Math.cos(a.offA) * (8 + a.offR * 0.4);
-        tz = this.crowdCenter.z + Math.sin(a.offA) * (8 + a.offR * 0.4);
-        maxSpd = 5.5;
+        tx = a.x; tz = a.z;
+        maxSpd = 1.2;
       } else {
         a.state = 'follow';
         // Formation de cortège orientée vers l'objectif autour de Sacha
@@ -921,14 +941,14 @@ export class Simulation {
         const relAng = a.offA + (follows ? this.time * 0.03 : 0);
         tx = baseX + Math.cos(relAng) * a.offR;
         tz = baseZ + Math.sin(relAng) * a.offR;
-        maxSpd = follows ? 16.5 : 12;
+        maxSpd = follows ? 4.4 : 3.0;
       }
 
       // Les lanceurs manifestants lancent des projectiles si Violence > 40
       a.throwCd -= dt;
       if (st.violence > 40 && a.throwCd <= 0 && (a.id < 6 || i % 3 === 0)) {
         a.throwCd = 6 + Math.random() * 5;
-        let nearC = null, nd = 85;
+        let nearC = null, nd = 24;
         for (const c of this.crs) {
           if (!c.active || c.state === 'down') continue;
           const d = Math.hypot(c.x - a.x, c.z - a.z);
@@ -936,7 +956,7 @@ export class Simulation {
         }
         if (nearC && this.time - (this._lastNpcThrow || -99) > 4.5) {
           this._lastNpcThrow = this.time;
-          this.throwProjectile('stone', nearC.x, nearC.z, true, { x: a.x, y: this.nav.groundY(a.x, a.z) + 4.2, z: a.z });
+          this.throwProjectile('stone', nearC.x, nearC.z, true, { x: a.x, y: this.nav.groundY(a.x, a.z) + 1.4, z: a.z });
           a.anim = 'wave';
           if (this.audio && Math.random() < 0.35) this.audio.speakCooldown('piou_04', 25);
         }
@@ -957,7 +977,7 @@ export class Simulation {
         const ang = Math.atan2(this.objectivePoint.x - a.x, this.objectivePoint.z - a.z);
         a.yaw += (((ang - a.yaw + Math.PI) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 2);
       }
-      if (a.anim !== 'talk') a.anim = a.speed > 1.2 ? 'walk' : 'idle';
+      if (a.anim !== 'talk') { const ph = (this.time + a.id * 1.9) % 12; a.anim = a.speed > 1.2 ? 'walk' : (ph < 2.8 && a.id % 3 === 0 ? 'wave' : (ph > 6 && ph < 8 && a.id % 4 === 0 ? 'talk' : 'idle')); }
     }
 
     // Le barycentre du cortège se met à jour (sauf refus de suivre où il reste sur sa position collective)
@@ -1004,9 +1024,9 @@ export class Simulation {
         this.policePhase = 'repli';
         this.repliTimer = 11;
         this._crsRepliCheered = false;
-        this.audio && this.audio.speak('crs_06', { priority: true });
-        setTimeout(() => { if (!this.ended) this.audio && this.audio.speak('sacha_04'); }, 2800);
-        if (!capActive || Math.random() < 0.4) setTimeout(() => { if (!this.ended) this.audio.speakCooldown('rene_05', 45); }, 6800);
+        this.audio && this.audio.speakCooldown('crs_06', 32);
+        this._later(2800, () => { if (!this.ended) this.audio && this.audio.speak('sacha_04'); });
+        if (!capActive || Math.random() < 0.4) this._later(6800, () => { if (!this.ended) this.audio.speakCooldown('rene_05', 45); });
       } else if (st.violence > 80) {
         // Charge massive (Violence > 80 -> dégâts x2)
         if (this.policePhase !== 'charge' || !this.massChargeActive) {
@@ -1068,13 +1088,13 @@ export class Simulation {
           }
           if (best) tgt = best;
         }
-        targetX = tgt.x; targetZ = tgt.z; spd = 15.2;
+        targetX = tgt.x; targetZ = tgt.z; spd = 4.4;
 
         // Barricades bloquent la charge des CRS
         for (const b of this.barricades) {
           if (b.hp <= 0) continue;
           const d = Math.hypot(b.x - c.x, b.z - c.z);
-          if (d < 7.5) {
+          if (d < 2.2) {
             // Barricade devant les CRS : on s'arrête et on la détruit
             targetX = c.x; targetZ = c.z; spd = 0;
             b.hp -= (st.violence > 80 ? 34 : 18) * dt;
@@ -1085,18 +1105,18 @@ export class Simulation {
 
         if (spd > 0) {
           const dd = Math.hypot(targetX - c.x, targetZ - c.z);
-          if (dd < 4.8) {
+          if (dd < 2.1) {
             spd = 0;
             if (c.batonCd <= 0) {
-              c.batonCd = 1.35;
+              c.batonCd = 1.45;
               this.audio && this.audio.sfx('matraque', 0.75, distP);
               if (tgt === this.player) {
                 if (this.player.invuln <= 0) {
-                  const dmg = (st.violence > 80 ? 22 : 11); // x2 si Violence > 80 (charge massive)
+                  const dmg = (st.violence > 80 ? 18 : 9); // x2 exactement si Violence > 80
                   st.sante = clamp(st.sante - dmg, 0, 100); this._lastDamageAt = this.time;
                   this.player.invuln = 0.45;
                   const kx = (this.player.x - c.x) / Math.max(1, dd), kz = (this.player.z - c.z) / Math.max(1, dd);
-                  this.player.knockVx += kx * 12; this.player.knockVz += kz * 12;
+                  this.player.knockVx += kx * 5.0; this.player.knockVz += kz * 5.0;
                 }
               } else {
                 // CRS frappe un manifestant : risque de blessure et baisse de Cortège
@@ -1110,20 +1130,22 @@ export class Simulation {
       } else if (c.state === 'repli') {
         // Recul loin du cortège
         const fx = c.x - ccx, fz = c.z - ccz, dd = Math.hypot(fx, fz) || 1;
-        targetX = c.x + fx / dd * 35; targetZ = c.z + fz / dd * 35;
-        spd = 12.5;
+        targetX = c.x + fx / dd * 14; targetZ = c.z + fz / dd * 14;
+        spd = 3.2;
         st.cortege = clamp(st.cortege + 0.18 * dt, 0, 95); // victoire morale tandis qu'ils reculent
       } else {
         // Position défensive : ligne de boucliers entre le cortège et l'objectif / place
-        const row = c.captain ? 22 : 0;
-        const lat = ((c.id % 2 === 0 ? 1 : -1) * Math.ceil(c.id / 2)) * 4.4;
+        const cols = 14;
+        const col = c.id % cols, row = Math.floor((c.id % 28) / cols);
+        const lat = (col - (cols - 1) / 2) * 1.3;
         const dx = op.x - ccx, dz = op.z - ccz, dl = Math.hypot(dx, dz) || 1;
         const nx = dx / dl, nz = dz / dl;
-        const standOff = this.levelNum === 4 || this.levelNum === 5 ? 36 : 34;
-        targetX = ccx + nx * (standOff + row) + nz * lat * 1.4;
-        targetZ = ccz + nz * (standOff + row) - nx * lat * 1.4;
+        const standOff = this.levelNum === 4 || this.levelNum === 5 ? 19 : 17;
+        const back = (distP < 6.5 && st.violence < 50) ? -6 : 0;
+        targetX = ccx + nx * (standOff + back + row * 1.3) + nz * lat;
+        targetZ = ccz + nz * (standOff + back + row * 1.3) - nx * lat;
         if (!this.nav.isWalkable(targetX, targetZ, false)) { targetX = c.x; targetZ = c.z; }
-        spd = distP < 14 ? 3.6 : 2.6; // avancée de pression lente du dispositif
+        spd = distP < 8 ? 2.4 : 2.0;
       }
 
       const ddx = targetX - c.x, ddz = targetZ - c.z, dist = Math.hypot(ddx, ddz);
@@ -1193,7 +1215,7 @@ export class Simulation {
       if (!p.fromNpc || true) {
         for (const c of this.crs) {
           if (!c.active || c.state === 'down') continue;
-          if (Math.hypot(c.x - p.x, c.z - p.z) < 2.6 && p.y < this.nav.groundY(c.x, c.z) + 5.2) { hitCRS = c; break; }
+          if (Math.hypot(c.x - p.x, c.z - p.z) < 1.5 && p.y < this.nav.groundY(c.x, c.z) + 2.2) { hitCRS = c; break; }
         }
       }
       if (hitCRS || p.y <= gy + 0.35 || p.t >= p.T + 0.4) {
@@ -1219,7 +1241,7 @@ export class Simulation {
         c.hp -= dmg;
         // Repousse physique à l'impact
         const nx = (c.x - p.x) / Math.max(0.5, d), nz = (c.z - p.z) / Math.max(0.5, d);
-        const push = p.type === 'mortar' || p.type === 'bin' ? 6.5 : 2.2;
+        const push = p.type === 'mortar' || p.type === 'bin' ? 3.0 : 1.1;
         c.x += nx * push; c.z += nz * push;
         hits++;
         if (c.hp <= 0) this._downCRS(c);
@@ -1229,7 +1251,7 @@ export class Simulation {
       this.fires.push({ x: p.x, z: p.z, r: spec.aoe * 0.85, life: 14 });
       if (this.fires.length > 12) this.fires.shift();
       this.audio && this.audio.sfx('vitre', 0.8);
-      setTimeout(() => { this.audio && this.audio.sfx('incendie', 0.65); }, 320);
+      this._later(320, () => { this.audio && this.audio.sfx('incendie', 0.65); });
       this.state.violence = Math.min(100, this.state.violence + 2);
     } else if (p.type === 'mortar') {
       this.audio && this.audio.sfx('mortier', 1.0);
@@ -1240,7 +1262,7 @@ export class Simulation {
       this.audio && this.audio.sfx('matraque', 0.65);
     }
     if (this.world && this.world.spawnImpact) {
-      this.world.spawnImpact(p.x, iy + 1.5, p.z, p.type === 'mortar' ? 0xffcf75 : 0xdad4c8, p.type === 'mortar' ? 13 : 5.5);
+      this.world.spawnImpact(p.x, iy + 0.4, p.z, p.type === 'mortar' ? 0xffcf75 : 0xdad4c8, p.type === 'mortar' ? 4.5 : 1.6);
     }
     // Le cortège apprécie quand les CRS reculent sous les projectiles, mais ça réduit Solidarité de Camille
     if (hits > 0 && this.state.violence < 55) this.state.cortege = clamp(this.state.cortege + Math.min(2, hits * 0.4), 0, 100);
