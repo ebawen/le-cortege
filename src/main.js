@@ -5,6 +5,7 @@ import { World } from './world.js';
 import { CharacterSystem, TARGET_H } from './characters.js';
 import { Simulation, PROJ_TYPES, CHOICES_DATA } from './sim.js';
 import { UIManager } from './ui.js';
+import { setupTouchControls } from './touch.js';
 
 const BASE_FOV = 60; // degrés (avec masque : -30 % = 46,2°)
 
@@ -23,13 +24,16 @@ class GameApp {
     this.dragStart = { x: 0, y: 0, t: 0 };
     this.dragMoved = 0;
     this._lockTime = 0;
+    const touchParam = new URLSearchParams(window.location.search).get('touch');
+    this.touchMode = touchParam === '1' || (touchParam !== '0' && !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+    this.touchMove = { f: 0, r: 0, sprint: false };
     this.qteDummy = new THREE.Vector3();
 
     const canvas = document.getElementById('game-canvas');
     this.canvas = canvas;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.touchMode, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.touchMode ? 1.25 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -107,6 +111,7 @@ class GameApp {
     this._placeForTitleBackdrop();
 
     this._wireInputs();
+    setupTouchControls(this);
     this.audio.onSubtitle = (text) => {
       // Sur les écrans de transition/fin, le sous-titre reste lisible en bas aussi
       if (this.mode === 'transition') this.ui.setTransitionBody(text);
@@ -172,12 +177,13 @@ class GameApp {
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
       if (this.pointerLocked) this._lockTime = performance.now();
-      else if (this.mode === 'play' && performance.now() - this._lockTime > 900 && !this.sim.pendingChoice && !this.ui.isInventoryOpen() && !this._e2e) {
+      else if (this.mode === 'play' && !this.touchMode && performance.now() - this._lockTime > 900 && !this.sim.pendingChoice && !this.ui.isInventoryOpen() && !this._e2e) {
         this.pauseGame();
       }
     });
 
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || this.touchMode) return;
       if (this.mode !== 'play') return;
       this.audio.unlock();
       if (e.button === 2) {
@@ -194,6 +200,7 @@ class GameApp {
     });
 
     window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch' || this.touchMode) return;
       if (e.button !== 0 || !this.dragging) return;
       this.dragging = false;
       if (this.mode === 'play' && !this.sim.pendingChoice && this.dragMoved < 9) {
@@ -205,6 +212,7 @@ class GameApp {
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || this.touchMode) return;
       if (this.mode !== 'play') return;
       if (this.pointerLocked) {
         this.camYaw -= (e.movementX || 0) * 0.0023 * this.sens;
@@ -334,7 +342,7 @@ class GameApp {
   }
 
   _tryLockPointer() {
-    if (this._e2e) return;
+    if (this._e2e || this.touchMode) return;
     try {
       const p = this.canvas.requestPointerLock();
       if (p && p.catch) p.catch(() => {});
@@ -456,8 +464,9 @@ class GameApp {
   _updatePlayerMovement(dt) {
     const s = this.sim;
     if (this.mode !== 'play' || s.paused) return;
-    const f = (this.keys.has('KeyW') || this.keys.has('KeyZ') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
-    const r = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyQ') || this.keys.has('KeyA') ? 1 : 0);
+    let f = (this.keys.has('KeyW') || this.keys.has('KeyZ') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
+    let r = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyQ') || this.keys.has('KeyA') ? 1 : 0);
+    if (this.touchMove && (this.touchMove.f || this.touchMove.r)) { f += this.touchMove.f; r += this.touchMove.r; }
     // Repère caméra : forward = (sin(camYaw), cos(camYaw)), right = (cos(camYaw), -sin(camYaw)) ou (-cos? vérifions)
     // Pour camYaw=0 : caméra regarde vers +Z (sin0=0, cos0=1). Droite de l'écran = +X quand on regarde vers +Z et Y haut ?
     // En Three.js main gauche +X : si forward=(0,0,1), up=(0,1,0), alors right = cross(forward, up) = (-1,0,0) !
@@ -465,7 +474,7 @@ class GameApp {
     const rx = -Math.cos(this.camYaw), rz = Math.sin(this.camYaw); // right = cross(forward, up)
     const mx = fx * f + rx * r, mz = fz * f + rz * r;
     const mag = Math.hypot(mx, mz);
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || (this.touchMove && this.touchMove.sprint);
     s.applyMove(mx, mz, sprint, dt * s.timeScale);
     if (mag > 0.01 && !this.pointerLocked && !this.dragging) {
       // Orientation douce de la caméra derrière Sacha si on ne pilote pas la souris

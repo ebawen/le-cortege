@@ -1,6 +1,6 @@
 # La Boucle : Le Cortège
 
-Jeu 3D troisième personne jouable dans un navigateur desktop, en français, public **18+**.
+Jeu 3D troisième personne jouable dans un navigateur desktop **ou mobile (tactile)**, en français, public **18+**.
 Tu incarnes **Sacha**, 26 ans, qui manifeste dans les rues réelles de **La Boucle** (Besançon) face aux CRS. Cinq niveaux minutés (5, 6, 6, 6, 7 minutes — **30 minutes** au total), des choix moraux et **trois fins multiples**.
 
 Œuvre de fiction parodique : aucun propos haineux ni apologie de la violence réelle. Les manifestants ne sont pas des méchants ; les CRS sont l'adversaire mécanique, mais le jeu montre aussi leur fatigue et leur peur.
@@ -8,9 +8,21 @@ Tu incarnes **Sacha**, 26 ans, qui manifeste dans les rues réelles de **La Bouc
 ## Jouer (version publique)
 
 - URL : **https://cortege.mohaz.fr**
-- Navigateur desktop récent : Chrome, Firefox ou Edge avec **WebGL 2.0**. Pas de mobile.
+- Navigateur récent avec **WebGL 2.0** : sur ordinateur Chrome, Firefox ou Edge ; sur téléphone ou tablette Chrome ou Safari. Le mode tactile s'active automatiquement sur les écrans tactiles mobiles (`pointer: coarse`), et peut être forcé avec `?touch=1` (`?touch=0` pour forcer le clavier/souris).
 
 ## Contrôles
+
+### Sur téléphone / tactile
+
+- **Joystick en bas à gauche** : marcher ; pousser le joystick à fond fait courir Sacha.
+- **Glisser à droite sur l'écran (hors boutons)** : orienter la caméra (sensibilité réglable dans Options).
+- **Boutons à droite** : **Lancer** (projette le type d'objet sélectionné vers la visée), **Esquive**, **Cri** (pendant un QTE on peut aussi taper directement sur les anneaux **CRI**), **Agir** (interagir / secourir / parler).
+- **Icônes d'objets en bas au centre** : toucher une icône sélectionne le projectile (pavé, mortier, bouteille, poubelle) ; les boutons à côté activent masque, sérum, bandage ou barricade.
+- **Boutons en haut à droite sous les jauges** : **Sac** (inventaire détaillé) et **❚❚** (pause / reprendre / options).
+- **Choix moraux** : toucher directement le bouton A ou B de la carte ; Sacha continue de se déplacer au joystick.
+- Le jeu fonctionne en paysage (recommandé) et en portrait (une suggestion non bloquante propose de tourner le téléphone).
+
+### Sur ordinateur
 
 > **v1.1.0** : refonte de la voie vocale (une seule voix active, sous-titre égal au texte du MP3 joué, narration d'objectif au départ de chaque niveau), échelle métrique réelle (personnages 1,78 m, caméra à hauteur d'épaule 1,99 m, vitesse piétonne), suppression des silhouettes procédurales, équipements CRS rattachés aux os de tête et des mains, fenêtres/portes posées par raycast sur les murs 3D, ombres directionnelles et choix moraux non bloquants.
 

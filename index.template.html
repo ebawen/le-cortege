@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>La Boucle : Le Cortège</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23e6ff00%22/><text x=%226%22 y=%2223%22 font-size=%2220%22 font-family=%22Arial%22 font-weight=%22bold%22>LB</text></svg>">
   <link rel="stylesheet" href="styles.css">
@@ -90,6 +90,28 @@
     </div>
 
     <div id="reponse-flash" class="reponse-flash hidden">📞 0 %</div>
+
+    <!-- Contrôles tactiles mobile -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div id="tstick-zone" class="tstick-zone">
+        <div id="tstick-base" class="tstick-base"><div id="tstick-knob" class="tstick-knob"></div></div>
+      </div>
+      <div class="touch-actions">
+        <div class="touch-row-top">
+          <button id="touch-btn-act" class="tbtn tbtn-small" aria-label="Interagir">Agir</button>
+          <button id="touch-btn-cry" class="tbtn tbtn-small tbtn-cry" aria-label="Cri de ralliement">Cri</button>
+        </div>
+        <div class="touch-row-main">
+          <button id="touch-btn-dodge" class="tbtn tbtn-mid" aria-label="Esquive">Esquive</button>
+          <button id="touch-btn-throw" class="tbtn tbtn-big" aria-label="Lancer">Lancer</button>
+        </div>
+      </div>
+      <div class="touch-top-btns">
+        <button id="touch-btn-bag" class="tbtn-mini" aria-label="Inventaire">Sac</button>
+        <button id="touch-btn-pause" class="tbtn-mini" aria-label="Pause">❚❚</button>
+      </div>
+    </div>
+    <div id="rotate-hint" class="rotate-hint hidden"><span>Tourne le téléphone à l'horizontale pour plus de confort</span><button id="rotate-hint-close" aria-label="Fermer">×</button></div>
   </div>
 
   <!-- Sous-titres -->
@@ -159,6 +181,12 @@
         <div><strong>Tab</strong> Inventaire</div><div><strong>Échap</strong> Pause</div>
         <div><strong>3–6</strong> Type de projectile</div><div><strong>G / X / R / B</strong> Masque / sérum / bandage / barricade</div>
       </div>
+<div class="controls-recap touch-recap">
+        <div><strong>Joystick gauche</strong> Marcher / courir</div><div><strong>Glisser à droite</strong> Orienter la caméra</div>
+        <div><strong>Lancer</strong> Projeter le type sélectionné</div><div><strong>Esquive</strong> Éviter une charge</div>
+        <div><strong>Cri / Anneaux</strong> Rallier la foule (rythme)</div><div><strong>Agir</strong> Aider / parler / ramasser</div>
+        <div><strong>Icônes du bas</strong> Projectile / masque / soin</div><div><strong>❚❚</strong> Mettre en pause</div>
+      </div>
       <button id="btn-options-back" class="btn primary">Retour</button>
     </div>
   </div>
@@ -198,6 +226,11 @@
         <div><strong>ZQSD / WASD</strong> marcher</div><div><strong>Souris</strong> orienter</div>
         <div><strong>Clic gauche</strong> lancer</div><div><strong>Clic droit</strong> esquiver</div>
         <div><strong>Espace</strong> chanson / rallier</div><div><strong>E</strong> aider / parler / ramasser</div>
+      </div>
+      <div class="controls-recap compact touch-recap">
+        <div><strong>Joystick gauche</strong> marcher / courir</div><div><strong>Glisser</strong> orienter la caméra</div>
+        <div><strong>Lancer</strong> lancer un projectile</div><div><strong>Esquive</strong> esquiver</div>
+        <div><strong>Cri</strong> chanson / rallier</div><div><strong>Agir</strong> aider / parler</div>
       </div>
     </div>
   </div>
