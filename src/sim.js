@@ -1,6 +1,6 @@
 // Simulation — La Boucle : Le Cortège
 import { IncidentDirector } from './director.js';
-import { setupStage, tickStage, rallyNearByCry } from './campaign.js';
+import { setupStage, tickStage, rallyNearByCry, rallyAllies } from './campaign.js';
 // Mécaniques conformes au cahier des charges : 6 barres, foule, CRS, gaz, projectiles, barricades, choix moraux, 3 fins.
 
 export const SCALE_U_PER_M = 1.0; // 1 personne de 1,75 m = 5,05 unités monde
@@ -166,6 +166,10 @@ export class Simulation {
     this._placeAtSafe(st[0], st[1]);
     this.checkpoint = { x: this.player.x, z: this.player.z, phaseIdx: 0 };
     this.objectivePoint = { x: this.routeData.phases[0][0], z: this.routeData.phases[0][1], radius: 15 };
+    this.isolatedTimer = 0; this._pushCd = 0; this.crowdShieldUntil = 0;
+    keep.cortege = Math.max(keep.cortege || 0, 45);
+    keep.sante = Math.max(keep.sante || 0, 70);
+    keep.souffle = Math.max(keep.souffle || 0, 60);
     this._setupAlliesAndCRS(true);
     this.rallyPoints = []; this.stageClearIds = []; this.stageHint = '';
     setupStage(this); tickStage(this, 0, false);
@@ -352,94 +356,103 @@ export class Simulation {
     return true;
   }
 
-  interact() {
-    if (this.paused || this.ended || this.pendingChoice) return false;
-    if (this.director && this.director.tryInteract()) return true;
-    const p = this.player, st = this.state;
-    // 1. Aider un blessé à proximité
-    let bw = null, bd = 3.6;
+  getInteractHint() {
+    if (this.paused || this.ended || this.pendingChoice) return null;
+    const p = this.player;
+    // 1. Camarade a 0 PV a relever
+    let ba = null, bad = 5.5;
+    for (const a of this.allies) {
+      if (a.removed || a.hp === undefined || a.hp > 0) continue;
+      const d = Math.hypot(a.x - p.x, a.z - p.z);
+      if (d < bad) { bad = d; ba = a; }
+    }
+    if (ba) return { kind: 'saveAlly', label: 'Sauver', fx: '+Santé, +Cortège', ref: ba };
+    // 2. Blesse au sol a secourir
+    let bw = null, bd = 5.5;
     for (const w of this.wounded) {
       if (w.rescued) continue;
       const d = Math.hypot(w.x - p.x, w.z - p.z);
       if (d < bd) { bd = d; bw = w; }
     }
-    if (bw) { this._rescueWounded(bw, true); return true; }
-
-    // 1b. Relever un manifestant tombé à 0 PV à proximité
-    for (const a of this.allies) {
-      if (a.removed || a.hp === undefined || a.hp > 0) continue;
-      if (Math.hypot(a.x - p.x, a.z - p.z) < 3.4) {
-        a.hp = 45; a.state = 'follow'; a.downTimer = 0; a.lastHitAt = this.time;
-        this.audio && this.audio.sfx('foule', 0.4);
-        return true;
-      }
-    }
-
-    // 2. Ramasser sérum / masque au sol
+    if (bw) return { kind: 'saveWounded', label: 'Sauver', fx: '+Santé, +Cortège', ref: bw };
+    // 3. Kit au sol
     for (const pk of this.pickups) {
       if (pk.taken) continue;
-      if (Math.hypot(pk.x - p.x, pk.z - p.z) < 3.2) {
+      if (Math.hypot(pk.x - p.x, pk.z - p.z) < 3.6) return { kind: 'pickup', label: 'Prendre', fx: 'Soin / Masque', ref: pk };
+    }
+    // 4. CRS au contact a frapper / ecarter physiquement
+    if (!this._pushCd || this.time >= this._pushCd) {
+      let pc = null, pd = 5.6;
+      for (const c of this.crs) {
+        if (!c.active || c.state === 'down' || c.hp <= 0) continue;
+        const d = Math.hypot(c.x - p.x, c.z - p.z);
+        if (d < pd) { pd = d; pc = c; }
+      }
+      if (pc) return { kind: 'pushCRS', label: 'Écarter', fx: '−34 PV CRS', ref: pc };
+    }
+    return null;
+  }
+
+  interact() {
+    if (this.paused || this.ended || this.pendingChoice) return false;
+    const p = this.player, st = this.state;
+    const t = this.getInteractHint();
+    if (t) {
+      if (t.kind === 'saveAlly') {
+        const a = t.ref;
+        const sp = Math.hypot(a.x - p.x, a.z - p.z) > 2.5 ? this._safePoint(p.x + 2.2, p.z + 1.5) : { x: a.x, z: a.z };
+        a.x = sp.x; a.z = sp.z; a.removed = false; a.active = true;
+        a.hp = 85; a.maxHp = 100; a.state = 'follow'; a.downTimer = 0; a.lastHitAt = this.time;
+        st.sante = clamp(st.sante + 12, 0, 100);
+        st.cortege = clamp(st.cortege + 12, 0, 100);
+        st.violence = clamp(st.violence - 8, 0, 100);
+        if (this.stageKind === 'march') this.phaseProgress = clamp(this.phaseProgress + 0.07, 0, 1);
+        this.audio && this.audio.sfx('foule', 0.75);
+        this.onToast && this.onToast('Camarade relevé ! Santé +12 · Cortège +12' + (this.stageKind === 'march' ? ' · Zone avancée !' : ''));
+        return true;
+      }
+      if (t.kind === 'saveWounded') {
+        this._rescueWounded(t.ref, true);
+        st.sante = clamp(st.sante + 10, 0, 100);
+        st.cortege = clamp(st.cortege + 8, 0, 100);
+        if (this.stageKind === 'march') this.phaseProgress = clamp(this.phaseProgress + 0.07, 0, 1);
+        this.onToast && this.onToast('Blessé secouru ! Santé +10 · Cortège +' + 8 + (this.stageKind === 'march' ? ' · Zone avancée !' : ''));
+        return true;
+      }
+      if (t.kind === 'pickup') {
+        const pk = t.ref;
         pk.taken = true;
         if (pk.kind === 'mask') { st.maskOwned = true; st.maskOn = true; }
         else if (st.souffle < 78) st.souffle = clamp(st.souffle + 30, 0, 100);
         else st.inv.serum = Math.min(3, st.inv.serum + 1);
         if (this.audio) this.audio.sfx('radio', 0.3);
+        this.onToast && this.onToast('Matériel ramassé (sérum / masque).');
         return true;
       }
-    }
-
-    // 3. Écarter physiquement un CRS au contact (prioritaire en percée de cordon / urgence escorte / au contact immédiat < 2,1 m)
-    const inEscort = !!(this.director && this.director.active && this.director.active.kind === 'escort');
-    const cordonFocus = this.stageKind === 'clear' || inEscort;
-    if (!this._pushCd || this.time >= this._pushCd) {
-      let pushTarget = null, pd = cordonFocus ? 3.6 : 2.1;
-      for (const c of this.crs) {
-        if (!c.active || c.state === 'down' || c.hp <= 0) continue;
-        if ((c.pushedUntil || 0) > this.time) continue; // déjà écarté hors ligne
-        const d = Math.hypot(c.x - p.x, c.z - p.z);
-        if (d < pd) { pd = d; pushTarget = c; }
-      }
-      if (pushTarget) {
-        const dx = pushTarget.x - p.x, dz = pushTarget.z - p.z, dd = Math.hypot(dx, dz) || 1;
-        const sp = this._safePoint(pushTarget.x + (dx / dd) * 7.5, pushTarget.z + (dz / dd) * 7.5);
-        pushTarget.x = sp.x; pushTarget.z = sp.z;
-        pushTarget.pushedUntil = this.time + 18;
-        pushTarget.state = 'pushed';
-        pushTarget.pushRestX = null; pushTarget.pushForT = null; // laisser _updateCRS poser la destination de repli
-        pushTarget.batonCd = Math.max(pushTarget.batonCd || 0, 3.0);
-        this._pushCd = this.time + 1.2;
-        st.violence = clamp(st.violence + 1.2, 0, 100);
-        st.solidarite = clamp(st.solidarite + 2, 0, 100);
-        this.audio && this.audio.sfx('foule', 0.65);
-        return true;
-      }
-    }
-
-    // 4. Parler à un CRS proche et isolé (apaisement — 1 fois par CRS toutes les 45 s, pas en pleine charge)
-    let nearest = null, nd = 6.0;
-    for (const c of this.crs) {
-      if (!c.active || c.state === 'down' || c.state === 'charge' || c.state === 'pushed') continue;
-      if ((c.talkedUntil || 0) > this.time || (c.pushedUntil || 0) > this.time) continue;
-      const d = Math.hypot(c.x - p.x, c.z - p.z);
-      if (d < nd) { nd = d; nearest = c; }
-    }
-    if (nearest) {
-      const closeCount = this.crs.filter(c => c.active && c.state !== 'down' && Math.hypot(c.x - nearest.x, c.z - nearest.z) < 9).length;
-      if (nearest.captain || closeCount <= 3 || st.violence < 35) {
-        nearest.talkedUntil = this.time + 45;
-        st.violence = clamp(st.violence - 12, 0, 100);
-        st.solidarite = clamp(st.solidarite + 5, 0, 100);
-        nearest.calmUntil = this.time + 12;
-        st.talkedCRS = true;
-        if (this.audio) {
-          if (this.audio.startConversation) this.audio.startConversation(['crs_03', 'rene_06'], { sceneId: 'adhoc_crs03_rene06', context: 'crs', adhocIds: ['crs_03', 'rene_06'] });
-          else { this.audio.speak('crs_03'); this._later(3600, () => this.audio.speak('rene_06')); }
+      if (t.kind === 'pushCRS') {
+        const c = t.ref;
+        const dx = c.x - p.x, dz = c.z - p.z, dd = Math.hypot(dx, dz) || 1;
+        this._pushCd = this.time + 0.45;
+        c.hp -= 34;
+        c.lastHitAt = this.time;
+        this.audio && this.audio.sfx('matraque', 0.85, dd);
+        if (c.hp <= 0) {
+          this._downCRS(c);
+        } else {
+          const sp = this._safePoint(c.x + (dx / dd) * 1.2, c.z + (dz / dd) * 1.2);
+          c.x = sp.x; c.z = sp.z;
+          c.pushedUntil = this.time + 1.6;
+          c.state = 'pushed';
+          c.batonCd = Math.max(c.batonCd || 0, 4.0);
         }
+        st.violence = clamp(st.violence + 2, 0, 100);
+        st.cortege = clamp(st.cortege + 3, 0, 100);
+        if (this.stageKind === 'march') this.phaseProgress = clamp(this.phaseProgress + 0.06, 0, 1);
+        this.onToast && this.onToast((c.hp <= 0 ? 'CRS mis au tapis !' : 'CRS écarté (−34 PV) !') + (this.stageKind === 'march' ? ' Ligne ouverte.' : ''));
         return true;
       }
     }
-
-    // 4. Sinon utiliser un sérum stocké ou un bandage selon besoin ? Gardons X et R dédiés.
+    if (this.director && this.director.tryInteract()) return true;
     return false;
   }
 
@@ -535,34 +548,38 @@ export class Simulation {
     if (isA) st.mercy += 2; else st.hard += 2;
 
     switch (cid) {
-      case 1: // aider blessé gaz
-        if (isA) { st.solidarite += 14; st.cortege += 9; st.violence -= 6; st.mercyCount++; this._healNearestWoundedOrSpawn(); }
-        else { st.cortege -= 5; st.solidarite -= 10; st.violence += 6; }
+      case 1: // aider le blessé ou avancer
+        if (isA) { st.solidarite += 14; st.cortege += 9; st.violence -= 6; st.mercyCount++; this._rescueOneWounded(); rallyAllies(this, this.player.x, this.player.z, 2); this._addShield(20); st.sante = clamp(st.sante + 8, 0, 100); this.onToast && this.onToast('Le blessé se relève ! +2 camarades · Bouclier collectif 20 s.'); }
+        else { this._collectiveCharge(35, 20, 13); if (this.stageKind === 'march') this.phaseProgress = clamp(this.phaseProgress + 0.08, 0, 1); this._crowdAllyForfeit(2); st.cortege -= 8; st.solidarite -= 10; st.violence += 6; this.onToast && this.onToast('Percée ! Le cordon CRS recule, mais 2 camarades décrochent.'); }
         break;
       case 2: // protéger un jeune
-        if (isA) { st.solidarite += 12; st.cortege += 8; st.sante -= 6; st.mercyCount++; }
-        else { st.solidarite -= 12; st.cortege -= 6; }
+        if (isA) { st.solidarite += 12; st.cortege += 8; st.sante -= 6; st.mercyCount++; rallyAllies(this, this.player.x, this.player.z, 3); this._addShield(25); this.onToast && this.onToast('Tu fais écran ! +3 camarades · Bouclier collectif 25 s.'); }
+        else { this.spawnWoundedNear(this.player.x + 3.5, this.player.z + 1.5, true); st.solidarite -= 8; st.violence = Math.min(100, st.violence + 10); this.onToast && this.onToast('Le jeune s’enfuit, un camarade tombe blessé près de toi !'); }
         break;
       case 3: // parler à un CRS
-        if (isA) { st.violence = Math.max(0, st.violence - 18); st.solidarite += 9; st.cortege += 6; st.talkedCRS = true; st.mercyCount++; }
-        else { st.violence = Math.min(100, st.violence + 15); st.solidarite -= 6; }
+        if (isA) { st.violence = Math.max(0, st.violence - 18); st.solidarite += 9; st.cortege += 6; st.talkedCRS = true; st.mercyCount++; this._calmPolice(25); rallyAllies(this, this.player.x, this.player.z, 2); this.onToast && this.onToast('Les CRS cessent de charger pendant 25 s !'); }
+        else { this._collectiveCharge(42, 14, 9); this.orderChargeTimer = 2; this.riposteUntil = this.time + 15; st.violence = Math.min(100, st.violence + 20); st.solidarite -= 6; this.onToast && this.onToast('Impact dans le cordon — mais les CRS lancent une charge !'); }
         break;
       case 4: // refuser ou lancer le mortier
-        if (isA) { st.refusedMortar = true; st.violence = Math.max(0, st.violence - 14); st.solidarite += 5; st.cortege += 5; st.mercyCount++; }
+        if (isA) { st.refusedMortar = true; st.violence = Math.max(0, st.violence - 14); st.solidarite += 5; st.cortege += 5; st.mercyCount++; this.buildBarricade(); this._addShield(15); this.onToast && this.onToast('Barricade posée devant toi ! Bouclier collectif 15 s.'); }
         else {
-          st.inv.mortar += 1; // un mortier offert par les Piou-Piou
-          this.throwProjectile('mortar', this.player.x + Math.sin(this.player.yaw) * 22, this.player.z + Math.cos(this.player.yaw) * 22);
+          st.inv.mortar = Math.min(3, st.inv.mortar + 2);
+          const tgt = this.crs.filter(c => c.active && c.state !== 'down' && c.hp > 0).sort((a, b) => Math.hypot(a.x - this.player.x, a.z - this.player.z) - Math.hypot(b.x - this.player.x, b.z - this.player.z))[0];
+          const tx = tgt ? tgt.x : this.player.x + Math.sin(this.player.yaw) * 22, tz = tgt ? tgt.z : this.player.z + Math.cos(this.player.yaw) * 22;
+          this.throwProjectile('mortar', tx, tz);
+          this._collectiveCharge(28, 10, 8);
+          st.violence = Math.min(100, st.violence + 18); this.riposteUntil = this.time + 12;
+          this.onToast && this.onToast('Mortier lancé dans le cordon ! +1 mortier en réserve.');
         }
         break;
       case 5: // second blessé
-        if (isA) { st.solidarite += 12; st.cortege += 8; st.mercyCount++; this._rescueOneWounded(); }
-        else { st.violence = Math.min(100, st.violence + 10); st.solidarite -= 6; this.orderChargeTimer = 4; }
+        if (isA) { st.solidarite += 12; st.cortege += 8; st.mercyCount++; this._rescueOneWounded(); this._rescueOneWounded(); rallyAllies(this, this.player.x, this.player.z, 2); st.sante = clamp(st.sante + 15, 0, 100); this._addShield(15); this.onToast && this.onToast('Camarades sauvés ! Santé +15 · Bouclier 15 s.'); }
+        else { if (this.stageKind === 'march') this.phaseProgress = clamp(this.phaseProgress + 0.3, 0, 1); this._collectiveCharge(22, 18, 10); st.violence = Math.min(100, st.violence + 10); st.solidarite -= 6; this.orderChargeTimer = 5; this.onToast && this.onToast('Diversion réussie : ligne avancée ! Attention à la charge CRS.'); }
         break;
       case 6: // gendarme de 20 ans qui a peur
-        if (isA) { st.sparedMan = true; st.mercyCount++; st.violence = Math.max(0, st.violence - 20); st.solidarite += 8; st.cortege += 6; }
-        else { st.violence = Math.min(100, st.violence + 16); st.solidarite -= 8; }
-        break;
-    }
+        if (isA) { st.sparedMan = true; st.mercyCount++; st.violence = Math.max(0, st.violence - 20); st.solidarite += 8; st.cortege += 6; this._calmPolice(25); rallyAllies(this, this.player.x, this.player.z, 2); this.onToast && this.onToast('Le jeune gendarme baisse son bouclier — le cordon se calme !'); }
+        else { this._collectiveCharge(30, 22, 14); if (this.stageKind === 'march') this.phaseProgress = clamp(this.phaseProgress + 0.15, 0, 1); st.violence = Math.min(100, st.violence + 16); st.solidarite -= 8; this.riposteUntil = this.time + 15; this.onToast && this.onToast('Charge collective massive ! Attention à la riposte CRS.'); }
+        break;    }
     st.violence = clamp(st.violence, 0, 100);
     st.cortege = clamp(st.cortege, 0, 100);
     st.solidarite = clamp(st.solidarite, 0, 100);
@@ -659,6 +676,7 @@ export class Simulation {
     this._gameOverFired = false;
     this.state.cortege = 58; this.state.violence = 14; this.state.solidarite = 52;
     this.state.sante = 100; this.state.souffle = 100; this.state.maskOn = false;
+    this.isolatedTimer = 0; this._pushCd = 0;
     this.phaseProgress = 0;
     this.phaseIdx = this.checkpoint ? this.checkpoint.phaseIdx : 0;
     this._trail = []; this._cortegeLoose = false;
@@ -726,14 +744,14 @@ export class Simulation {
     }
     this.playerInGas = inGas;
     if (inGas && !st.maskOn) {
-      st.souffle = clamp(st.souffle - 2.0 * dt, 0, 100);
-      st.sante = clamp(st.sante - 1.0 * dt, 0, 100);
-      this._lastDamageAt = this.time;
+      st.souffle = clamp(st.souffle - 2.6 * dt, 0, 100);
+      this._damagePlayer(1.8 * dt);
     } else {
       st.souffle = clamp(st.souffle + 4.2 * dt, 0, 100);
     }
-    if (st.souffle <= 0.1) { st.sante = clamp(st.sante - 1.6 * dt, 0, 100); this._lastDamageAt = this.time; }
-    if (this.time - this._lastDamageAt > 5) st.sante = clamp(st.sante + 3.0 * dt, 0, 100);
+    if (st.souffle <= 0.1) this._damagePlayer(2.2 * dt);
+    if (this.time - this._lastDamageAt > 6 && st.sante > 0) st.sante = clamp(st.sante + 0.3 * dt, 0, 100);
+    if (this.ended) return;
 
     // Feux
     for (let i = this.fires.length - 1; i >= 0; i--) {
@@ -777,12 +795,21 @@ export class Simulation {
       this.audio && this.audio.speak('narr_respawn', { priority: true });
     }
 
+    // 2e facon de perdre : encerclement sous pression CRS (>=4 CRS actifs a <13 m pendant 8 s consecutives -> interpellation)
+    // L'alerte ISOLÉ s'affiche dans le bloc objectif des que le danger commence ; s'ecarter ou courir remet le compteur a zero.
+    if (!this.ended && !this._gameOverFired) {
+      const p = this.player;
+      let nearC = 0;
+      for (const c of this.crs) if (c.active && c.state !== 'down' && c.hp > 0 && Math.hypot(c.x - p.x, c.z - p.z) < 13) nearC++;
+      if (nearC >= 4) this.isolatedTimer = (this.isolatedTimer || 0) + dt;
+      else this.isolatedTimer = 0;
+      if (this.isolatedTimer >= 8) { this._triggerGameOver('isole'); return; }
+    }
+
     // Cortège = 0 -> game over
     if (st.cortege <= 0 && !this._gameOverFired) {
-      this._gameOverFired = true;
-      this.audio && this.audio.speak('narr_gameover', { priority: true });
-      this.audio && this.audio.stopMusic();
-      this.hooks.onGameOver && this.hooks.onGameOver('cortege');
+      this._triggerGameOver('cortege');
+      return;
     }
 
     // La validation de phase et la fin de niveau sont gérées par tickStage() et les objectifs actifs.
@@ -828,7 +855,7 @@ export class Simulation {
           this.audio && this.audio.speakCooldown('piou_07', 45);
           if (distP < 42 && this.player.invuln <= 0 && Math.random() < 0.6) {
             const dmg = st.violence > 80 ? 14 : 7;
-            st.sante = clamp(st.sante - dmg, 0, 100); this._lastDamageAt = this.time;
+            this._damagePlayer(dmg, shooter.x, shooter.z);
             this.player.invuln = Math.max(this.player.invuln, 0.9);
           } else {
             let bestAlly = null, bdA = 38;
@@ -1315,9 +1342,9 @@ export class Simulation {
               if (tgt === this.player) {
                 if (this.player.invuln <= 0) {
                   const protectedByCrowd = this.allies.filter(a => !a.removed && a.hp > 0 && Math.hypot(a.x - this.player.x, a.z - this.player.z) < 8).length >= 5;
-                  const dmg = Math.round((st.violence > 80 ? 12 : 6) * (protectedByCrowd ? 0.7 : 1)); // matraque soutenable en restant groupé
-                  st.sante = clamp(st.sante - dmg, 0, 100); this._lastDamageAt = this.time;
-                  this.player.invuln = 1.25;
+                  const dmg = Math.round((st.violence > 80 ? 16 : 10) * (protectedByCrowd ? 0.55 : 1)); // ta manif te fait ecran : degats tres reduits en groupe
+                  this._damagePlayer(dmg, c.x, c.z);
+                  this.player.invuln = 1.1;
                   const kx = (this.player.x - c.x) / Math.max(1, dd), kz = (this.player.z - c.z) / Math.max(1, dd);
                   this.player.knockVx += kx * 5.0; this.player.knockVz += kz * 5.0;
                 }
@@ -1395,9 +1422,9 @@ export class Simulation {
         } else if (distP < 2.45 && this.player.invuln <= 0) {
           c.batonCd = 1.2;
           this.audio && this.audio.sfx('matraque', 0.7, distP);
-          const dmgP = st.violence > 80 ? 11 : 6;
-          st.sante = clamp(st.sante - dmgP, 0, 100); this._lastDamageAt = this.time;
-          this.player.invuln = 1.25;
+          const dmgP = st.violence > 80 ? 15 : 10;
+          this._damagePlayer(dmgP, c.x, c.z);
+          this.player.invuln = 1.1;
           this.player.knockVx += (this.player.x - c.x) * 2.4; this.player.knockVz += (this.player.z - c.z) * 2.4;
         }
       }
@@ -1429,6 +1456,82 @@ export class Simulation {
         }
       }
     }
+  }
+
+  _triggerGameOver(reason) {
+    if (this._gameOverFired) return;
+    this._gameOverFired = true;
+    this.ended = true;
+    this.paused = true;
+    this.pendingChoice = null;
+    this.audio && this.audio.speak('narr_gameover', { priority: true });
+    this.audio && this.audio.stopMusic();
+    if (this.hooks && this.hooks.onGameOver) this.hooks.onGameOver(reason);
+  }
+
+  _damagePlayer(dmg, sx, sz) {
+    if (this.ended) return;
+    const st = this.state;
+    const mult = (this.time < (this.crowdShieldUntil || 0)) ? 0.45 : 1;
+    st.sante = clamp(st.sante - dmg * mult, 0, 100);
+    this._lastDamageAt = this.time;
+    if (sx !== undefined && sz !== undefined) {
+      const dx = this.player.x - sx, dz = this.player.z - sz, dd = Math.hypot(dx, dz) || 1;
+      this.player.knockVx = (this.player.knockVx || 0) + (dx / dd) * 3.0;
+      this.player.knockVz = (this.player.knockVz || 0) + (dz / dd) * 3.0;
+    }
+    if (st.sante <= 0) this._triggerGameOver('sante');
+  }
+
+  _addShield(sec) {
+    this.crowdShieldUntil = Math.max(this.crowdShieldUntil || 0, this.time) + sec;
+  }
+
+  _calmPolice(sec) {
+    this._addShield(sec);
+    for (const c of this.crs) {
+      if (!c.active || c.state === 'down' || c.hp <= 0) continue;
+      const d = Math.hypot(c.x - this.player.x, c.z - this.player.z);
+      if (d < 38) {
+        c.calmUntil = this.time + sec;
+        c.batonCd = Math.max(c.batonCd || 0, sec);
+        if (c.state === 'charge') c.state = 'defensive';
+      }
+      if (d < 14) {
+        const fx = (c.x - this.player.x) / (d || 1), fz = (c.z - this.player.z) / (d || 1);
+        const sp = this._safePoint(this.player.x + fx * 16, this.player.z + fz * 16);
+        c.x = sp.x; c.z = sp.z;
+        c.pushedUntil = this.time + 10;
+        c.state = 'pushed';
+      }
+    }
+  }
+
+  _collectiveCharge(dmg, radius, pushM = 11) {
+    let hits = 0;
+    for (const c of this.crs) {
+      if (!c.active || c.state === 'down' || c.hp <= 0) continue;
+      const dx = c.x - this.player.x, dz = c.z - this.player.z, d = Math.hypot(dx, dz);
+      if (d > radius) continue;
+      const fx = dx / (d || 1), fz = dz / (d || 1);
+      c.hp -= dmg; c.lastHitAt = this.time;
+      const sp = this._safePoint(c.x + fx * pushM, c.z + fz * pushM);
+      c.x = sp.x; c.z = sp.z;
+      c.pushedUntil = this.time + 12;
+      c.pushRestX = sp.x; c.pushRestZ = sp.z;
+      if (c.hp <= 0) this._downCRS(c);
+      else { c.state = 'pushed'; c.batonCd = Math.max(c.batonCd || 0, 4.0); }
+      hits++;
+    }
+    if (this.stageKind === 'march') this.phaseProgress = clamp(this.phaseProgress + 0.12, 0, 1);
+    this.audio && this.audio.sfx('foule', 0.85);
+    return hits;
+  }
+
+  _crowdAllyForfeit(n) {
+    const cand = this.allies.filter(a => !a.removed && a.hp > 0).sort((a, b) =>
+      Math.hypot(b.x - this.player.x, b.z - this.player.z) - Math.hypot(a.x - this.player.x, a.z - this.player.z));
+    for (const a of cand.slice(0, n)) { a.removed = true; a.state = 'leave'; }
   }
 
   _downCRS(c) {

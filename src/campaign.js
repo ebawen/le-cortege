@@ -55,12 +55,12 @@ export const CAMPAIGN = {
 };
 
 export const CHOICE_FX = {
-  1: { a: '+14 Solidarité, +9 Cortège, -6 Violence', b: '-10 Solidarité, -5 Cortège, +6 Violence' },
-  2: { a: '+12 Solidarité, +8 Cortège, -6 Santé', b: '-12 Solidarité, -6 Cortège' },
-  3: { a: '-18 Violence, +9 Solidarité, +6 Cortège', b: '+15 Violence, -6 Solidarité' },
-  4: { a: '-14 Violence, +5 Solidarité, +5 Cortège', b: '+1 Mortier lancé dans la rue (+Violence)' },
-  5: { a: '+12 Solidarité, +8 Cortège, blessé secouru', b: '+10 Violence, -6 Solidarité, charge CRS' },
-  6: { a: 'Grâce accordée : -20 Violence, +8 Solidarité', b: '+16 Violence, -8 Solidarité (finit pour Pont)' },
+  1: { a: 'Relève le blessé · +2 camarades · Bouclier 20 s', b: 'Percée de cordon (CRS repoussés) · −2 camarades' },
+  2: { a: '+3 camarades · Bouclier 25 s · Santé −6', b: '1 camarade blessé à secourir · +10 Violence' },
+  3: { a: 'Stoppe les charges CRS (25 s) · +2 camarades', b: 'Impact sur le cordon · Charge CRS immédiate !' },
+  4: { a: 'Barricade posée devant toi · Bouclier 15 s', b: 'Mortier sur le cordon + réserves · Riposte CRS' },
+  5: { a: 'Sauve 2 camarades · Santé +15 · Bouclier 15 s', b: 'Avance JAUNE +30 % · Charge CRS différée' },
+  6: { a: 'Cordon apaisé 25 s · +2 camarades', b: 'Charge collective massive · Riposte CRS 15 s' },
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -233,18 +233,19 @@ export function tickStage(sim, dt) {
     return;
   }
 
-  // kind === 'march' : mener la manif dans le JAUNE -> la pression collective écarte les CRS physiquement
-  const holdSec = 8;
-  if (inZone && st.cortege > 15) {
+  // kind === 'march' : mener la manif dans le JAUNE AVEC sa foule (plus d'attente passive seul dans un rond)
+  const holdSec = 20;
+  const nearCrowd = sim.allies.filter(a => !a.removed && a.hp > 0 && Math.hypot(a.x - p.x, a.z - p.z) < 24).length;
+  if (inZone && nearCrowd >= 4 && st.cortege > 15) {
     sim.phaseProgress = clamp(sim.phaseProgress + dt / holdSec, 0, 1);
-    sim.stageHint = `Ta manif pousse ! ${Math.ceil(holdSec * (1 - sim.phaseProgress))} s`;
+    sim.stageHint = `Ta manif pousse (${nearCrowd}) · ${Math.ceil(holdSec * (1 - sim.phaseProgress))} s`;
     sim._pushPulseT = (sim._pushPulseT || 0) - dt;
     if (sim._pushPulseT <= 0) {
       sim._pushPulseT = 0.45;
       // Repousser un CRS présent dans/pres du cercle JAUNE, loin de la zone pour 12 s
       const cands = sim.crs.filter(c => c.active && c.state !== 'down' && c.hp > 0 &&
         Math.hypot(c.x - op.x, c.z - op.z) < (op.radius || 18) + 8);
-      if (cands.length) {
+      if (cands.length && nearCrowd >= 6) {
         cands.sort((a, b) => Math.hypot(a.x - op.x, a.z - op.z) - Math.hypot(b.x - op.x, b.z - op.z));
         const c = cands[0];
         // Direction de recul : depuis Sacha / le centre du cercle vers l'extérieur du cercle
@@ -253,17 +254,19 @@ export function tickStage(sim, dt) {
         const tx = op.x + (fx / dd) * ((op.radius || 18) + 18);
         const tz = op.z + (fz / dd) * ((op.radius || 18) + 18);
         const rp = sim._safePoint(tx, tz);
-        c.pushedUntil = sim.time + 12;
+        c.pushedUntil = sim.time + 4;
         c.pushRestX = rp.x; c.pushRestZ = rp.z; c.pushForT = c.pushedUntil;
-        c.x += (fx / dd) * 3.2; c.z += (fz / dd) * 3.2;
+        c.x += (fx / dd) * 1.0; c.z += (fz / dd) * 1.0;
         c.batonCd = Math.max(c.batonCd || 0, 2.5);
         if (Math.random() < 0.35) sim.audio && sim.audio.sfx('matraque', 0.25);
       }
     }
   } else if (!inZone) {
     sim.stageHint = `Va dans le cercle JAUNE · ${Math.round(dObj)} m`;
+  } else if (nearCrowd < 4) {
+    sim.stageHint = 'Amène 4 camarades dans le JAUNE !';
   } else {
-    sim.stageHint = 'Foule dispersée : appuie sur CRI !';
+    sim.stageHint = 'Cortège chancelle : appuie sur CRI ou Sauve un camarade !';
   }
   if (sim.phaseProgress >= 1) sim._completePhase();
 }

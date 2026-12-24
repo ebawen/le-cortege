@@ -102,6 +102,7 @@
     <div class="obj-box">
       <div class="obj-head"><span id="obj-title">Objectif</span><span id="obj-step">1/5</span></div>
       <div id="obj-text" class="obj-text">Tenir le cortège jusqu’à la place de la Révolution</div>
+      <div id="buff-status" class="buff-status hidden"></div>
       <div class="obj-bar-track"><div id="obj-bar-fill"></div></div>
     </div>
 
@@ -311,8 +312,8 @@
   <!-- Game Over -->
   <div id="screen-gameover" class="screen overlay-screen hidden">
     <div class="panel-card">
-      <h2>Le cortège se disperse</h2>
-      <p class="credits-text">La rue se vide dans la fumée.</p>
+      <h2 id="gameover-title">Le cortège se disperse</h2>
+      <p id="gameover-reason" class="credits-text">La rue se vide dans la fumée.</p>
       <div class="menu-buttons">
         <button id="btn-checkpoint" class="btn primary">Reprendre au checkpoint</button>
         <button id="btn-go-title" class="btn secondary">Menu principal</button>

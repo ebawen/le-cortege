@@ -117,7 +117,7 @@ export class UIManager {
     this.el('trans-title').textContent = lv.title;
     this.el('trans-place').textContent = lv.place || '';
     this.el('trans-obj').textContent = lv.objective;
-    const tt = this.el('trans-tactic'); if (tt) tt.textContent = (CAMPAIGN[lv.n] && CAMPAIGN[lv.n].tactic) || '';
+    const tt = this.el('trans-tactic'); if (tt) tt.textContent = ((CAMPAIGN[lv.n] && CAMPAIGN[lv.n].tactic) || '') + ' ⚠ Perdu si ta Santé ou ton Cortège tombe à 0, ou si tu restes isolé de ta manif 8 s face aux CRS. Bouge avec tes camarades et appuie sur Agir quand le bouton s’allume en vert !';
     this.el('trans-text').textContent = '';
     this.show('transition');
   }
@@ -339,6 +339,28 @@ export class UIManager {
     e('obj-text').textContent = sim.stageHint || (lv ? lv.objective : '');
     e('obj-step').textContent = `${sim.phaseIdx + 1}/${sim.phaseDurations.length}`;
     e('obj-bar-fill').style.width = (sim.phaseProgress * 100).toFixed(1) + '%';
+    // Ligne d'etat integree au bloc objectif : alerte isolement ou bouclier collectif actif
+    const bs = e('buff-status');
+    if (bs) {
+      const iso = sim.isolatedTimer || 0;
+      if (iso > 0.8) {
+        bs.textContent = `⚠ CERCLÉ PAR LES CRS — ÉCARTE-LES OU COURS ! ${Math.max(1, Math.ceil(8 - iso))} s`;
+        bs.classList.add('warn'); bs.classList.remove('hidden');
+      } else if ((sim.crowdShieldUntil || 0) > sim.time) {
+        bs.textContent = `Bouclier collectif actif · ${Math.ceil(sim.crowdShieldUntil - sim.time)} s`;
+        bs.classList.remove('warn'); bs.classList.remove('hidden');
+      } else {
+        bs.classList.add('hidden');
+      }
+    }
+    // Bouton Agir tactile : s'allume en vert et annonce son action reelle quand utile
+    const bAct = document.getElementById('touch-btn-act');
+    if (bAct) {
+      const hint = sim.getInteractHint ? sim.getInteractHint() : null;
+      const lbl = hint ? hint.label : 'Agir';
+      if (bAct.textContent !== lbl) bAct.textContent = lbl;
+      bAct.classList.toggle('ready-action', !!hint);
+    }
     if (lv) e('hud-level-tag').textContent = `${lv.n} · ${lv.title}`;
 
     // Marqueur d'objectif discret (petit losange sans chiffres)
@@ -373,8 +395,15 @@ export class UIManager {
           }
         }
       }
-      ctxEl.classList.toggle('hidden', !nearRescue);
-      if (nearRescue) ctxEl.textContent = document.body.classList.contains('touch-mode') ? 'Appuie sur Agir · Secourir' : 'E · Secourir';
+      const isTouch = document.body.classList.contains('touch-mode');
+      let labelPc = nearRescue ? 'E · Secourir (+Santé, +Cortège)' : '';
+      if (!isTouch && !nearRescue && !sim.ended && sim.getInteractHint) {
+        const h = sim.getInteractHint();
+        if (h && h.kind === 'pushCRS') labelPc = `E · Écarter le CRS (−34 PV${sim.stageKind === 'march' ? ', ouvre la ligne' : ''})`;
+        else if (h && (h.kind === 'saveAlly' || h.kind === 'saveWounded')) labelPc = 'E · Secourir (+Santé, +Cortège)';
+      }
+      ctxEl.classList.toggle('hidden', isTouch || !labelPc);
+      if (labelPc && !isTouch) ctxEl.textContent = labelPc;
     }
 
     e('gas-mask-overlay').classList.toggle('hidden', !s.maskOn);

@@ -731,3 +731,9 @@ body.touch-mode .howto-card { max-height: calc(100dvh - 24px) !important; }
   .howto-head .btn { padding: 5px 12px !important; font-size: 12px !important; }
   body.touch-mode .howto-card { max-height: calc(100dvh - 12px) !important; padding: 8px 12px !important; }
 }
+
+/* v1.8.0 Enjeu : ligne d'etat integree au bloc objectif + bouton Agir utile allume */
+.buff-status { font-size: 11px; font-weight: 800; margin-top: 3px; line-height: 1.2; color: #9ee89a; }
+.buff-status.warn { color: #ff6b5e; animation: pulse-danger 0.7s infinite alternate; }
+@keyframes pulse-danger { from { opacity: 1; } to { opacity: 0.55; } }
+#touch-btn-act.ready-action { background: #2ecc40 !important; color: #07160a !important; box-shadow: 0 0 16px rgba(46,204,64,0.9) !important; border-color: #c4ffbc !important; font-weight: 900 !important; }

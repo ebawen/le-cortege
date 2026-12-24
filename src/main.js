@@ -534,8 +534,18 @@ class GameApp {
 
   onGameOver(why) {
     this.mode = 'gameover';
-    this.sim.paused = false; // laisse passer le sous-titre et la voix game over (sim.ended reste false, mais on fige via paused ?)
     this.sim.paused = true;
+    this.keys.clear();
+    this.touchMove && (this.touchMove.f = 0, this.touchMove.r = 0, this.touchMove.sprint = false);
+    const titles = {
+      sante: ['Tu tombes sous les coups', 'Ta Santé est arrivée à 0. Reste serré contre ta foule (elle réduit les dégâts de matraque de 45 %), utilise Bandage (R) dès que ta barre descend, et appuie sur Agir pour relever tes camarades ou écarter les CRS.'],
+      isole: ['Encerclé et arrêté tout seul', 'Tu es resté isolé de ton cortège pendant 8 secondes face aux CRS. Ne fonce jamais seul devant ta manif : avance avec tes camarades (le Cri les regroupe) et amène au moins 4 manifestants dans le cercle JAUNE.'],
+      cortege: ['Le cortège se disperse', 'Ton Cortège est tombé à 0. Rallie les cercles VERTS pour faire grossir ton groupe et secours les camarades blessés avec Agir avant qu’ils ne soient dispersés par les charges.'],
+    };
+    const t = titles[why] || titles.cortege;
+    const h = document.getElementById('gameover-title'), r = document.getElementById('gameover-reason');
+    if (h) h.textContent = t[0];
+    if (r) r.textContent = t[1];
     this.ui.show('gameover');
     if (document.pointerLockElement) document.exitPointerLock();
   }
