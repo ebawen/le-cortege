@@ -511,3 +511,168 @@ body.touch-mode .context-action { bottom: 192px !important; font-size: 11px !imp
 @media (orientation: landscape) and (max-height: 560px) {
   body.touch-mode .context-action { bottom: 56px !important; }
 }
+
+
+/* ==========================================================================
+   v1.5.0 CARTE MILITANTE — mini-carte permanente, grande carte tactique, guide
+   ========================================================================== */
+
+/* --- Mini-carte (PC : haut droite ; bouton Pause desktop juste en dessous) --- */
+.minimap-box {
+  position: fixed !important; top: 12px !important; right: 12px !important;
+  width: 154px !important; height: auto !important; z-index: 14 !important;
+  background: rgba(12, 15, 20, 0.82) !important; border-radius: 9px !important;
+  border: 1px solid rgba(255, 225, 74, 0.32) !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4) !important;
+  padding: 3px !important; pointer-events: auto !important; cursor: pointer !important;
+  user-select: none !important; touch-action: manipulation !important;
+}
+.minimap-box.hidden { display: none !important; }
+#minimap-canvas { display: block; width: 100% !important; aspect-ratio: 1 / 1; height: auto !important; border-radius: 6px; background: #161b21; }
+.minimap-bar { display: flex; justify-content: space-between; align-items: center; padding: 2px 3px 0; font-size: 10px; font-weight: 800; color: #d5dde6; }
+.minimap-bar .mm-n { color: #ffe14a; font-size: 9.5px; }
+.minimap-bar .mm-btn { color: #9ee89a; letter-spacing: 0.4px; }
+body:not(.touch-mode) .hud-pause-btn { top: 192px !important; right: 12px !important; }
+
+/* Objectif : titre de l'étape en jaune chaud, consigne en dessous */
+.obj-title, #obj-title { color: #ffe14a !important; }
+body.touch-mode .obj-head { color: #ffe14a !important; }
+
+/* --- Mobile tactile : mini-carte sous Sac / Pause, QTE déplacé plus bas --- */
+body.touch-mode .minimap-box { top: 44px !important; right: 6px !important; width: 94px !important; padding: 2px !important; border-radius: 7px !important; }
+body.touch-mode .minimap-bar { font-size: 9px !important; padding: 1px 2px 0 !important; }
+body.touch-mode .minimap-bar .mm-n { font-size: 8.5px !important; }
+body.touch-mode .qte-box { top: 164px !important; right: 6px !important; left: auto !important; transform: none !important; bottom: auto !important; width: 96px !important; }
+body.touch-mode .qte-rings { width: 74px !important; height: 74px !important; margin: 0 auto !important; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  body.touch-mode .minimap-box { top: 44px !important; right: 6px !important; width: 74px !important; padding: 2px !important; }
+  body.touch-mode .minimap-bar { font-size: 8px !important; line-height: 1 !important; }
+  body.touch-mode .minimap-bar .mm-n { font-size: 7.5px !important; }
+  body.touch-mode .qte-box { top: 140px !important; right: 6px !important; width: 80px !important; gap: 2px !important; }
+  body.touch-mode .qte-rings { width: 58px !important; height: 58px !important; }
+  body.touch-mode .qte-label { font-size: 9px !important; }
+}
+
+/* --- Grande carte tactique (modale) --- */
+.map-backdrop { z-index: 60 !important; background: rgba(5, 8, 12, 0.86) !important; backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; }
+.map-backdrop.hidden { display: none !important; }
+.map-card {
+  width: min(1040px, 95vw); max-height: 94vh; overflow: auto;
+  background: #11161d; border: 1px solid rgba(255, 225, 74, 0.3); border-radius: 14px;
+  padding: 14px 18px; color: #e8eef5; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+  text-align: left;
+}
+.map-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.map-head h2 { margin: 0 0 3px; font-size: 21px; color: #ffe14a; letter-spacing: 0.5px; }
+.map-sub { font-size: 12.5px; color: #b9c7d6; font-weight: 600; line-height: 1.3; }
+.map-close-btn { padding: 8px 12px !important; font-size: 12px !important; flex-shrink: 0; }
+.map-body { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.map-canvas-wrap { flex: 1 1 520px; display: flex; justify-content: center; align-items: center; min-width: 240px; background: #161b21; border-radius: 9px; padding: 4px; border: 1px solid rgba(255,255,255,0.07); }
+#map-big-canvas { display: block; border-radius: 6px; max-width: 100%; height: auto !important; }
+.map-legend { flex: 0 1 205px; font-size: 12px; line-height: 1.35; color: #cfd9e3; display: flex; flex-direction: column; gap: 6px; }
+.map-legend > div { display: flex; align-items: center; gap: 8px; }
+.lg { display: inline-block; width: 14px; height: 14px; flex: 0 0 14px; position: relative; }
+.lg.dot { border-radius: 50%; border: 2px solid #111; }
+.lg.dot.green { background: #6ee76e; }
+.lg.dot.red { background: #e8503c; }
+.lg.ring { border-radius: 50%; background: transparent; border: 2.5px solid; }
+.lg.ring.green { border-color: #7cf073; }
+.lg.ring.yellow { border-color: #ffe14a; }
+.lg.tri { background: #fff; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.lg.cross::before, .lg.cross::after { content: ''; position: absolute; background: #ff9440; }
+.lg.cross::before { left: 4px; top: 0; width: 6px; height: 14px; }
+.lg.cross::after { top: 4px; left: 0; width: 14px; height: 6px; }
+.lg.dash { height: 3px; border-top: 3px dashed #ffe14a; width: 16px; flex-basis: 16px; }
+.lg.water { background: #1d638c; border: 1px solid #3ba2d4; border-radius: 3px; }
+.map-tip { margin: 6px 0 0; font-size: 11.5px; color: #9ee89a; line-height: 1.4; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 7px; }
+.map-foot { display: flex; justify-content: center; margin-top: 12px; }
+.map-foot .btn { padding: 10px 22px !important; font-size: 14px !important; }
+
+@media (orientation: portrait), (max-width: 700px) {
+  .map-card { padding: 10px 11px; }
+  .map-head h2 { font-size: 16px; }
+  .map-sub { font-size: 11px; }
+  .map-close-btn { padding: 6px 9px !important; font-size: 11px !important; }
+  .map-body { flex-direction: column; gap: 8px; flex-wrap: nowrap; }
+  .map-canvas-wrap { flex: 0 0 auto; width: 100%; }
+  #map-big-canvas { max-height: 48vh; width: auto; }
+  .map-legend { flex: 0 0 auto; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 10.5px; }
+  .map-tip { grid-column: 1 / -1; font-size: 10.5px; }
+  .map-foot .btn { width: 100%; }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .map-card { max-height: 96vh; padding: 8px 12px; }
+  .map-head h2 { font-size: 15px; margin: 0; }
+  .map-sub { font-size: 10.5px; }
+  .map-body { flex-wrap: nowrap; }
+  .map-canvas-wrap { flex: 1 1 auto; }
+  #map-big-canvas { max-height: 56vh; }
+  .map-legend { flex: 0 0 176px; display: flex; font-size: 10px; gap: 3px; }
+  .map-tip { font-size: 9.5px; margin-top: 3px; padding-top: 4px; }
+  .map-foot { margin-top: 6px; }
+  .map-foot .btn { padding: 6px 18px !important; font-size: 12px !important; }
+}
+
+/* --- Écran Comment jouer --- */
+.howto-card { max-width: 860px !important; width: min(860px, 94vw); max-height: 92vh; overflow-y: auto; text-align: left !important; padding: 20px 24px !important; }
+.howto-card h2 { color: #ffe14a; text-align: center; margin: 0 0 6px; font-size: 24px; }
+.howto-intro { text-align: center; color: #c7d2de; font-size: 13.5px; margin: 0 0 14px; line-height: 1.4; }
+.howto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-bottom: 16px; }
+.howto-item { background: rgba(255, 255, 255, 0.04); border-left: 3px solid #ffe14a; border-radius: 7px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px; }
+.howto-item strong { color: #ffe14a; font-size: 12.5px; }
+.howto-item span { color: #d4dde7; font-size: 11.8px; line-height: 1.42; }
+.howto-item b { color: #fff; }
+.howto-card .btn { display: block; margin: 0 auto; }
+
+@media (max-width: 640px) {
+  .howto-grid { grid-template-columns: 1fr; }
+  .howto-card { padding: 12px 14px !important; }
+  .howto-card h2 { font-size: 19px; }
+  .howto-intro { font-size: 12px; margin-bottom: 8px; }
+}
+
+/* --- Encart tactique avant Partir (explique le rôle militant du niveau) --- */
+.trans-tactic { margin: 4px auto 12px; max-width: 540px; background: rgba(255, 225, 74, 0.08); border-left: 3px solid #ffe14a; border-radius: 6px; padding: 8px 11px; font-size: 12.5px; line-height: 1.38; color: #f1ebd3; text-align: left; font-weight: 600; }
+@media (max-height: 560px), (max-width: 640px) {
+  .trans-tactic { font-size: 10.8px !important; padding: 5px 8px !important; margin: 2px auto 8px !important; line-height: 1.28 !important; max-width: 92vw !important; }
+  .trans-card .trans-text { font-size: 12px !important; line-height: 1.3 !important; margin: 4px 0 8px !important; }
+}
+
+/* Effets chiffrés des choix moraux */
+.choice-fx { display: block; font-size: 11px; font-weight: 700; color: #9ee89a; margin-top: 4px; opacity: 0.95; letter-spacing: 0; text-transform: none; }
+#choice-btn-b .choice-fx { color: #ffb08a; }
+
+
+/* --- v1.5.0 FIX COLLISIONS PORTRAIT & QTE (mesuré et vérifié sur 5 formats) --- */
+body.touch-mode .hud-left-col,
+body.touch-mode .hud-top-left { width: 98px !important; max-width: 98px !important; }
+body.touch-mode .incident-box {
+  position: relative !important; top: auto !important; left: auto !important;
+  width: 98px !important; max-width: 98px !important; min-width: 0 !important;
+  padding: 4px 5px !important; margin: 4px 0 0 0 !important; box-sizing: border-box !important;
+  border-radius: 6px !important; border-left-width: 3px !important;
+}
+body.touch-mode .incident-top { font-size: 8.5px !important; letter-spacing: 0 !important; }
+body.touch-mode .incident-time { font-size: 9px !important; }
+body.touch-mode .incident-title { font-size: 10px !important; line-height: 1.15 !important; margin-top: 2px !important; }
+body.touch-mode .incident-how { font-size: 9px !important; line-height: 1.2 !important; margin-top: 2px !important; }
+body.touch-mode .incident-bar-track { margin-top: 4px !important; height: 3px !important; }
+
+body.touch-mode .obj-box {
+  top: 6px !important; bottom: auto !important; left: 110px !important; right: 110px !important;
+  transform: none !important; width: auto !important; max-width: none !important;
+  padding: 4px 7px !important; box-sizing: border-box !important; text-align: left !important;
+}
+body.touch-mode .obj-head { font-size: 8.5px !important; margin-bottom: 2px !important; letter-spacing: 0 !important; }
+body.touch-mode #obj-text {
+  font-size: 10px !important; line-height: 1.2 !important; white-space: normal !important;
+  display: block !important; overflow: visible !important; text-overflow: clip !important; -webkit-line-clamp: unset !important;
+}
+body.touch-mode .minimap-box { width: 98px !important; }
+body.touch-mode .minimap-bar .mm-btn { color: #0e1511 !important; background: #7cf073; border-radius: 3px; padding: 0 4px; font-weight: 900; }
+@media (orientation: landscape) and (max-height: 560px) {
+  body.touch-mode .minimap-box { width: 74px !important; }
+  body.touch-mode .minimap-bar .mm-btn { padding: 0 2px; }
+}

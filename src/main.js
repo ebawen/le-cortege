@@ -6,6 +6,7 @@ import { CharacterSystem, TARGET_H } from './characters.js';
 import { Simulation, PROJ_TYPES, CHOICES_DATA } from './sim.js';
 import { LiveDialogueDirector } from './live_dialogues.js';
 import { UIManager } from './ui.js';
+import { MapView } from './mapview.js';
 import { setupTouchControls } from './touch.js';
 
 const BASE_FOV = 60; // degrés (avec masque : -30 % = 46,2°)
@@ -80,7 +81,11 @@ class GameApp {
       onSelectProj: (type) => { this.sim.state.selectedProj = type; },
       onUse: (what) => this.useQuickItem(what),
       onOptionChange: (key, val) => this.applyOption(key, val),
+      onToggleMap: (force) => this.toggleMap(force),
+      onOpenHowto: () => this.openHowto(),
+      onCloseHowto: () => this.closeHowto(),
     });
+    this.mapView = new MapView();
 
     const [gameData, navBuf, routes, dlg] = await Promise.all([
       fetch('data/game_data.json').then(r => r.json()),
@@ -174,7 +179,7 @@ class GameApp {
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
       if (this.pointerLocked) this._lockTime = performance.now();
-      else if (this.mode === 'play' && !this.touchMode && performance.now() - this._lockTime > 900 && !this.sim.pendingChoice && !this.ui.isInventoryOpen() && !this._e2e) {
+      else if (this.mode === 'play' && !this.touchMode && performance.now() - this._lockTime > 900 && !this.sim.pendingChoice && !this.ui.isInventoryOpen() && !(this.mapView && this.mapView.openState) && !this._e2e) {
         this.pauseGame();
       }
     });
@@ -245,6 +250,10 @@ class GameApp {
         this.handleEscape();
         return;
       }
+      if (e.code === 'KeyM' && !e.repeat) {
+        if (this.mode === 'play' || (this.mapView && this.mapView.openState)) { e.preventDefault(); this.toggleMap(); }
+        return;
+      }
       if (this.mode !== 'play' || e.repeat) return;
 
       // Choix moraux via 1 / 2
@@ -275,6 +284,8 @@ class GameApp {
   }
 
   handleEscape() {
+    if (this.mapView && this.mapView.openState) { this.toggleMap(false); return; }
+    if (this.mode === 'howto') { this.closeHowto(); return; }
     if (this.ui.isInventoryOpen()) { this.ui.closeInventory(); return; }
     if (this.mode === 'play') this.pauseGame();
     else if (this.mode === 'pause') this.resumeGame();
@@ -282,7 +293,46 @@ class GameApp {
     else if (this.mode === 'credits') { this.mode = 'title'; this.ui.show('title'); }
   }
 
+  toggleMap(force) {
+    if (!this.mapView) return;
+    const openNow = force !== undefined ? !!force : !this.mapView.openState;
+    if (openNow) {
+      if (this.mode !== 'play') return;
+      if (this.ui.isInventoryOpen()) this.ui.closeInventory();
+      this.mapView.open();
+      const npEl = document.getElementById('nav-pointer'); if (npEl) npEl.classList.add('hidden');
+      const caEl = document.getElementById('context-action'); if (caEl) caEl.classList.add('hidden');
+      this.sim.paused = true; // consultation tactique = pause de la rue
+      this.audio.sfx('radio', 0.3);
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else {
+      this.mapView.close();
+      if (this.mode === 'play') {
+        this.sim.paused = false;
+        if (!this.touchMode) this._tryLockPointer();
+      }
+    }
+  }
+
+  openHowto() {
+    this.audio.unlock();
+    this._howtoPrev = (this.mode === 'pause') ? 'pause' : 'title';
+    if (this.mapView && this.mapView.openState) this.mapView.close();
+    this.mode = 'howto';
+    this.sim.paused = true;
+    this.ui.show('howto');
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  closeHowto() {
+    const prev = this._howtoPrev || 'title';
+    this.mode = prev;
+    if (prev === 'pause') { this.sim.paused = true; this.ui.show('pause'); }
+    else { this.ui.show('title'); this._titleVoiceIfNeeded(); }
+  }
+
   pauseGame() {
+    if (this.mapView && this.mapView.openState) this.mapView.close();
     if (this.mode !== 'play') return;
     this.mode = 'pause'; this.sim.paused = true;
     this.ui.show('pause');
@@ -563,6 +613,7 @@ class GameApp {
   renderFrame() {
     this.renderer.render(this.scene, this.camera);
     if (this.ui) this.ui.drawOverheadBars(this.sim, this.camera);
+    if (this.mapView) this.mapView.tick(this.sim, this.mode, performance.now() / 1000);
   }
 
   _exposeAPI() {

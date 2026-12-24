@@ -1,5 +1,6 @@
 // Simulation — La Boucle : Le Cortège
 import { IncidentDirector } from './director.js';
+import { setupStage, tickStage, rallyNearByCry } from './campaign.js';
 // Mécaniques conformes au cahier des charges : 6 barres, foule, CRS, gaz, projectiles, barricades, choix moraux, 3 fins.
 
 export const SCALE_U_PER_M = 1.0; // 1 personne de 1,75 m = 5,05 unités monde
@@ -165,6 +166,8 @@ export class Simulation {
     this.checkpoint = { x: this.player.x, z: this.player.z, phaseIdx: 0 };
     this.objectivePoint = { x: this.routeData.phases[0][0], z: this.routeData.phases[0][1], radius: 15 };
     this._setupAlliesAndCRS(true);
+    this.rallyPoints = []; this.stageClearIds = []; this.stageHint = '';
+    setupStage(this); tickStage(this, 0, false);
     this._spawnLevelPickups();
 
     if (!this.director) this.director = new IncidentDirector(this);
@@ -199,7 +202,7 @@ export class Simulation {
   }
 
   _setupAlliesAndCRS(initial) {
-    const nAllies = [22, 26, 28, 30, 30][this.levelNum - 1];
+    const nAllies = [18, 20, 22, 22, 24][this.levelNum - 1];
     while (this.allies.length < 34) this.allies.push({ id: this.allies.length, offA: 0, offR: 4 });
     for (let i = 0; i < this.allies.length; i++) {
       const a = this.allies[i];
@@ -308,7 +311,7 @@ export class Simulation {
   throwProjectile(type, targetX, targetZ, fromNpc = false, origin = null) {
     const spec = PROJ_TYPES[type];
     if (!spec) return false;
-    if (this.paused || this.ended) return false;
+    if (this.paused || this.ended || this.pendingChoice) return false;
     if (!fromNpc) {
       if (this.state.inv[type] <= 0) return false;
       this.state.inv[type] -= 1;
@@ -347,7 +350,7 @@ export class Simulation {
   }
 
   interact() {
-    if (this.paused || this.ended) return false;
+    if (this.paused || this.ended || this.pendingChoice) return false;
     if (this.director && this.director.tryInteract()) return true;
     const p = this.player, st = this.state;
     // 1. Aider un blessé à proximité
@@ -382,19 +385,48 @@ export class Simulation {
       }
     }
 
-    // 3. Parler à un CRS proche et isolé (apaisement si le CRS n'est pas en pleine charge folle)
+    // 3. Écarter physiquement un CRS au contact (prioritaire en percée de cordon / urgence escorte / au contact immédiat < 2,1 m)
+    const inEscort = !!(this.director && this.director.active && this.director.active.kind === 'escort');
+    const cordonFocus = this.stageKind === 'clear' || inEscort;
+    if (!this._pushCd || this.time >= this._pushCd) {
+      let pushTarget = null, pd = cordonFocus ? 3.6 : 2.1;
+      for (const c of this.crs) {
+        if (!c.active || c.state === 'down' || c.hp <= 0) continue;
+        if ((c.pushedUntil || 0) > this.time) continue; // déjà écarté hors ligne
+        const d = Math.hypot(c.x - p.x, c.z - p.z);
+        if (d < pd) { pd = d; pushTarget = c; }
+      }
+      if (pushTarget) {
+        const dx = pushTarget.x - p.x, dz = pushTarget.z - p.z, dd = Math.hypot(dx, dz) || 1;
+        const sp = this._safePoint(pushTarget.x + (dx / dd) * 7.5, pushTarget.z + (dz / dd) * 7.5);
+        pushTarget.x = sp.x; pushTarget.z = sp.z;
+        pushTarget.pushedUntil = this.time + 18;
+        pushTarget.state = 'pushed';
+        pushTarget.pushRestX = null; pushTarget.pushForT = null; // laisser _updateCRS poser la destination de repli
+        pushTarget.batonCd = Math.max(pushTarget.batonCd || 0, 3.0);
+        this._pushCd = this.time + 1.2;
+        st.violence = clamp(st.violence + 1.2, 0, 100);
+        st.solidarite = clamp(st.solidarite + 2, 0, 100);
+        this.audio && this.audio.sfx('foule', 0.65);
+        return true;
+      }
+    }
+
+    // 4. Parler à un CRS proche et isolé (apaisement — 1 fois par CRS toutes les 45 s, pas en pleine charge)
     let nearest = null, nd = 6.0;
     for (const c of this.crs) {
-      if (!c.active || c.state === 'down') continue;
+      if (!c.active || c.state === 'down' || c.state === 'charge' || c.state === 'pushed') continue;
+      if ((c.talkedUntil || 0) > this.time || (c.pushedUntil || 0) > this.time) continue;
       const d = Math.hypot(c.x - p.x, c.z - p.z);
       if (d < nd) { nd = d; nearest = c; }
     }
     if (nearest) {
       const closeCount = this.crs.filter(c => c.active && c.state !== 'down' && Math.hypot(c.x - nearest.x, c.z - nearest.z) < 9).length;
       if (nearest.captain || closeCount <= 3 || st.violence < 35) {
+        nearest.talkedUntil = this.time + 45;
         st.violence = clamp(st.violence - 12, 0, 100);
         st.solidarite = clamp(st.solidarite + 5, 0, 100);
-        nearest.state = 'defensive'; nearest.calmUntil = this.time + 12;
+        nearest.calmUntil = this.time + 12;
         st.talkedCRS = true;
         if (this.audio) {
           if (this.audio.startConversation) this.audio.startConversation(['crs_03', 'rene_06'], { sceneId: 'adhoc_crs03_rene06', context: 'crs', adhocIds: ['crs_03', 'rene_06'] });
@@ -445,9 +477,9 @@ export class Simulation {
 
   // QTE de rythme du cri de ralliement (Espace)
   qteKey() {
-    if (this.paused || this.ended) return false;
+    if (this.paused || this.ended || this.pendingChoice) return false;
     if (!this.qte.active) {
-      if (this.qteCd > 0 || this.phaseProgress >= 0.94 || this.pendingChoice) return false;
+      if (this.qteCd > 0 || this.pendingChoice) return false;
       this.qte = { active: true, beat: 0, t: 0, period: 1.25, hits: 0, windowHalf: 0.17 };
       if (this.audio) { this.audio.sfx('foule', 0.75); this.audio.speak('foule_01'); }
       return true;
@@ -476,6 +508,7 @@ export class Simulation {
       if (this.audio) this.audio.speakCooldown('sacha_10', 20);
       this._playerTalkUntil = this.time + 3;
     } else if (this.audio) this.audio.speakCooldown('sacha_02', 15);
+    if (q.hits >= 1) rallyNearByCry(this, 26);
   }
 
   // Choix moral : opt = 'A' ou 'B'
@@ -622,12 +655,13 @@ export class Simulation {
     this.objectivePoint = { x: ph[0], z: ph[1], radius: 30 };
     this.wounded = []; this.gasZones = []; this.fires = []; this.projectiles = [];
     this._setupAlliesAndCRS(true);
+    setupStage(this); tickStage(this, 0, false);
     if (this.audio) this.audio.speak('narr_respawn', { priority: true });
   }
 
   update(dtRaw) {
     const dt = dtRaw * this.timeScale;
-    if (this.paused || this.ended) return;
+    if (this.paused || this.ended || this.pendingChoice) return;
     // Si un choix moral est ouvert, on suspend le temps pour laisser écouter et décider
     if (this.pendingChoice && this.time > this._choiceDeadline) {
       this.pendingChoice = null;
@@ -703,9 +737,8 @@ export class Simulation {
     const op = this.objectivePoint;
     const distObj = Math.hypot(p.x - op.x, p.z - op.z);
     const inZone = distObj <= op.radius;
-    // Progression d'objectif : cadence nominale d'etape (incidents : enjeux sur Cortège, Solidarité et vie du joueur)
-    const phaseTarget = this.phaseDurations[this.phaseIdx] || 60;
-    this.phaseProgress = clamp(this.phaseProgress + dt / phaseTarget, 0, 1);
+    // Progression pilotée par l'objectif militant concret (mobilisation, position collective, cordon écarté)
+    tickStage(this, dt);
     if (inZone && st.cortege > 15) st.cortege = clamp(st.cortege + 0.06 * dt, 0, 100);
 
     // Événements périodiques (chants, gaz, LBD, blessés, réapprovisionnement, choix)
@@ -739,8 +772,7 @@ export class Simulation {
       this.hooks.onGameOver && this.hooks.onGameOver('cortege');
     }
 
-    // Validation de phase et fin de niveau
-    if (this.phaseProgress >= 1) this._completePhase();
+    // La validation de phase et la fin de niveau sont gérées par tickStage() et les objectifs actifs.
 
     // Chansons partisanes : boucle quand cortège uni, coupées quand dispersé
     if (this.audio) {
@@ -884,12 +916,14 @@ export class Simulation {
       this.phaseIdx += 1;
       const np = this.routeData.phases[this.phaseIdx];
       this.objectivePoint = { x: np[0], z: np[1], radius: 15 };
-      // Checkpoint mis à jour à la position validée
-      const doneP = this.routeData.phases[curPh];
-      this.checkpoint = { x: doneP[0], z: doneP[1], phaseIdx: this.phaseIdx };
-      st.cortege = clamp(st.cortege + 6, 0, 100);
-      st.solidarite = clamp(st.solidarite + 6, 0, 100);
+      // Checkpoint sécurisé à la position réelle du joueur (pas au milieu d'un cordon)
+      this.checkpoint = { x: this.player.x, z: this.player.z, phaseIdx: this.phaseIdx };
+      st.cortege = clamp(st.cortege + 7, 0, 100);
+      st.solidarite = clamp(st.solidarite + 7, 0, 100);
       st.souffle = clamp(st.souffle + 30, 0, 100);
+      st.inv.serum = Math.min(3, st.inv.serum + 1);
+      st.inv.stone = Math.min(12, st.inv.stone + 2);
+      setupStage(this); tickStage(this, 0, false);
       const sched = CHOICE_SCHEDULE[this.levelNum] || {};
       const hasCh = sched[this.phaseIdx] !== undefined && !this.choicesTriggered.has(sched[this.phaseIdx]);
       if (this.audio && !hasCh) { this.audio.speakCooldown('narr_checkpoint', 45); this._later(6500, () => { if (!this.ended && !this.pendingChoice && st.violence < 45) this.audio.speakCooldown('camille_05', 25); }); }
@@ -1161,6 +1195,7 @@ export class Simulation {
 
     for (const c of active) {
       c.batonCd = Math.max(0, c.batonCd - dt);
+      if (c.hp <= 0 && c.state !== 'down') this._downCRS(c);
       if (c.state === 'down') {
         // À 0 PV le CRS est totalement hors de combat (plus de repli/relèvement automatique ni attaque)
         c.speed = 0; c.hp = 0; c.batonCd = 999; c.reforming = false;
@@ -1170,12 +1205,21 @@ export class Simulation {
         c.downTimer -= dt;
         if (c.downTimer <= 0) { c.reforming = false; c.state = this.policePhase; }
       }
-      c.state = this.policePhase;
+      c.state = (c.pushedUntil || 0) > this.time ? 'pushed' : this.policePhase;
 
       let targetX, targetZ, spd = 0;
       const distP = Math.hypot(this.player.x - c.x, this.player.z - c.z);
 
-      if (c.state === 'charge') {
+      if (c.state === 'pushed') {
+        if (c.pushForT !== c.pushedUntil || c.pushRestX == null) {
+          const fx = c.x - ccx, fz = c.z - ccz, dd = Math.hypot(fx, fz) || 1;
+          const rp = this._safePoint(c.x + (fx / dd) * 13, c.z + (fz / dd) * 13);
+          c.pushRestX = rp.x; c.pushRestZ = rp.z; c.pushForT = c.pushedUntil;
+        }
+        const rdx = c.pushRestX - c.x, rdz = c.pushRestZ - c.z, rem = Math.hypot(rdx, rdz);
+        if (rem > 0.5) { targetX = c.pushRestX; targetZ = c.pushRestZ; spd = 6.2; }
+        else { targetX = c.x; targetZ = c.z; spd = 0; }
+      } else if (c.state === 'charge') {
         // Capitaine et majorité visent Sacha (cible prioritaire ordonnée par le capitaine)
         const aimSacha = c.captain || this.orderChargeTimer > 0 || (c.id % 3 !== 0);
         let tgt = { x: this.player.x, z: this.player.z };

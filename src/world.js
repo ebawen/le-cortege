@@ -770,6 +770,22 @@ export class World {
     this.objInner.position.y = 0.1; g.add(this.objInner);
     this.objectiveMarker = g;
     this.scene.add(g);
+    // Anneaux de mobilisation verte (points de ralliement des groupes de riverains)
+    this.rallyGroup = new THREE.Group();
+    this.rallyRings = [];
+    for (let i = 0; i < 3; i++) {
+      const rg = new THREE.Group();
+      const rr = new THREE.Mesh(new THREE.RingGeometry(6.7, 7.4, 56).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x6ff05a, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }));
+      rr.position.y = 0.08; rg.add(rr);
+      const rc = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.35, 24).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0xa8ff8e, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+      rc.position.y = 0.09; rg.add(rc);
+      rg.visible = false;
+      this.rallyGroup.add(rg);
+      this.rallyRings.push(rg);
+    }
+    this.scene.add(this.rallyGroup);
   }
 
   spawnImpact(x, y, z, color = 0xffb85a, scale = 6) {
@@ -1129,7 +1145,23 @@ export class World {
       const rScale = (op.radius || 30) / 21;
       this.objRing.scale.set(rScale, 1, rScale);
       this.objRing.material.opacity = 0.45 + 0.2 * Math.sin(this.time * 2.5);
+      const mob = sim.stageKind === 'mobilize';
+      this.objRing.material.color.setHex(mob ? 0x6ff05a : 0xf2e34a);
+      if (this.objInner) this.objInner.material.color.setHex(mob ? 0x6ff05a : 0xf2e34a);
     } else this.objectiveMarker.visible = false;
+
+    if (this.rallyRings) {
+      const pts = (sim.rallyPoints || []).filter(r => !r.done).slice(0, this.rallyRings.length);
+      this.rallyRings.forEach((rg, i) => {
+        const pt = pts[i];
+        if (pt && !sim.ended) {
+          rg.visible = true;
+          rg.position.set(pt.x, this.nav.groundY(pt.x, pt.z) + 0.22, pt.z);
+          const k = (pt.r || 7.5) / 7.0;
+          rg.scale.set(k, 1, k);
+        } else rg.visible = false;
+      });
+    }
 
     if (this.incidentMarker) {
       const inc = sim.incident;

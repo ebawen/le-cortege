@@ -20,7 +20,7 @@ export class IncidentDirector {
   reset() {
     this.active = null;
     this.points = [];
-    this.cooldown = this.sim.levelNum === 1 ? 16 : 12;
+    this.cooldown = this.sim.levelNum === 1 ? 28 : 22;
   }
 
   _openPoint(px, pz, minR = 11, maxR = 22, preferAngle = null) {
@@ -169,6 +169,7 @@ export class IncidentDirector {
   _win() {
     const s = this.sim, inc = this.active, st = s.state;
     inc.won = true;
+    if (s.stageKind === 'reach' || s.stageKind === 'hold') s.phaseProgress = Math.min(0.97, s.phaseProgress + 0.2);
     st.inv.mortar = Math.min(6, st.inv.mortar + 1); st.inv.stone = Math.min(18, st.inv.stone + 3);
     st.cortege = clamp(st.cortege + 6, 0, 100);
     st.solidarite = clamp(st.solidarite + 5, 0, 100);
@@ -197,6 +198,7 @@ export class IncidentDirector {
 
   _fail() {
     const s = this.sim, inc = this.active, st = s.state;
+    if (s.stageKind === 'reach' || s.stageKind === 'hold') s.phaseProgress = Math.max(0, s.phaseProgress - 0.15);
     st.cortege = clamp(st.cortege - inc.penaltyCortege, 0, 100);
     st.solidarite = clamp(st.solidarite - inc.penaltySol, 0, 100);
     if (inc.kind === 'wounded' && inc.victimRef && !inc.victimRef.rescued) {
@@ -222,7 +224,7 @@ export class IncidentDirector {
     this.active = null;
     this.points = [];
     this.sim.incident = null;
-    this.cooldown = 11 + Math.random() * 5;
+    this.cooldown = 24 + Math.random() * 12;
     this._closingTimer = undefined;
     this._syncHud(true);
   }
@@ -322,7 +324,12 @@ export class IncidentDirector {
     E.box.classList.toggle('incident-win', banner && !!inc.won);
     E.tag.textContent = banner ? (inc.won ? 'VICTOIRE DE LA RUE' : 'COUP DU CORDON') : 'URGENCE EN COURS';
     E.title.textContent = banner ? inc.endBanner : inc.title;
-    E.how.textContent = banner ? '' : `${inc.howTo} · ${d} m`;
+    let howShort = '';
+    if (inc.kind === 'wounded') howShort = d < 4.6 ? 'Appuie sur Agir maintenant !' : `Va au blessé puis Agir · ${d} m`;
+    else if (inc.kind === 'hold') howShort = d <= (inc.radius || 10.5) ? `Tiens position ! ${Math.round(inc.progress * 100)} %` : `Cercle jaune · ${d} m`;
+    else if (inc.kind === 'escort') howShort = `CRS écartés ${Math.min(3, inc.escortCount || 0)}/3 · Agir au contact`;
+    else { const dn = (this.points || []).filter(p => p.done).length; howShort = `Points de sérum ${Math.min(2, dn)}/2`; }
+    E.how.textContent = banner ? '' : howShort;
     E.fill.style.width = `${Math.round(clamp(banner && inc.won ? 1 : inc.progress, 0, 1) * 100)}%`;
     E.time.textContent = banner ? '' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   }

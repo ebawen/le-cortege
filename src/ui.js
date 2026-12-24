@@ -1,9 +1,10 @@
 // UI — écrans, HUD minimaliste (anti-surcharge), jauges de vie projetées, choix moraux, inventaire.
+import { CAMPAIGN, CHOICE_FX } from './campaign.js';
 export class UIManager {
   constructor(callbacks) {
     this.cb = callbacks; // { onPlay, onContinue, onOptions, onCredits, onBackOptions, onBackCredits, onResume, onPause, onQuit, onCheckpoint, onReplay, onChoose, onSelectProj, onUse }
     this.el = (id) => document.getElementById(id);
-    this.screens = ['screen-loader', 'screen-title', 'screen-options', 'screen-credits', 'screen-transition', 'screen-pause', 'screen-gameover', 'screen-ending'];
+    this.screens = ['screen-loader', 'screen-title', 'screen-options', 'screen-credits', 'screen-transition', 'screen-pause', 'screen-gameover', 'screen-ending', 'screen-howto'];
     this.mode = 'loader';
     this.prevScreen = 'title';
     this._lastHudAt = 0;
@@ -26,6 +27,18 @@ export class UIManager {
     const bp = e('btn-hud-pause');
     if (bp) bp.onclick = (ev) => { ev.stopPropagation(); this.cb.onPause && this.cb.onPause(); };
     e('btn-pause-options').onclick = () => { this.prevScreen = 'pause'; this.cb.onOptions && this.cb.onOptions(); };
+    e('btn-howto').onclick = () => this.cb.onOpenHowto && this.cb.onOpenHowto();
+    e('btn-pause-howto').onclick = () => this.cb.onOpenHowto && this.cb.onOpenHowto();
+    e('btn-howto-back').onclick = () => this.cb.onCloseHowto && this.cb.onCloseHowto();
+    e('btn-close-map').onclick = () => this.cb.onToggleMap && this.cb.onToggleMap(false);
+    e('btn-close-map-bottom').onclick = () => this.cb.onToggleMap && this.cb.onToggleMap(false);
+    const mb = e('minimap-box');
+    if (mb) {
+      mb.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+      mb.addEventListener('mousedown', (ev) => ev.stopPropagation());
+      mb.addEventListener('touchstart', (ev) => ev.stopPropagation(), { passive: true });
+      mb.onclick = (ev) => { ev.stopPropagation(); this.cb.onToggleMap && this.cb.onToggleMap(true); };
+    }
     e('btn-quit').onclick = () => this.cb.onQuit && this.cb.onQuit();
     e('btn-checkpoint').onclick = () => this.cb.onCheckpoint && this.cb.onCheckpoint();
     e('btn-go-title').onclick = () => this.cb.onQuit && this.cb.onQuit();
@@ -59,6 +72,7 @@ export class UIManager {
     else if (name === 'pause') this.el('screen-pause').classList.remove('hidden');
     else if (name === 'options') this.el('screen-options').classList.remove('hidden');
     else if (name === 'credits') this.el('screen-credits').classList.remove('hidden');
+    else if (name === 'howto') this.el('screen-howto').classList.remove('hidden');
     else if (name === 'gameover') this.el('screen-gameover').classList.remove('hidden');
     else if (name === 'ending') this.el('screen-ending').classList.remove('hidden');
     // HUD et overlays uniquement pendant le jeu actif (jamais sur titre, pause ou transitions)
@@ -74,6 +88,7 @@ export class UIManager {
       const sub = this.el('subtitle-box'); if (sub) sub.classList.add('hidden');
       this.el('choice-modal').classList.add('hidden');
       this.closeInventory();
+      const mm = this.el('map-modal'); if (mm) mm.classList.add('hidden');
       this.clearOverheadBars();
     }
   }
@@ -86,8 +101,9 @@ export class UIManager {
   showTransition(lv) {
     this.el('trans-num').textContent = `NIVEAU ${lv.n} / 5`;
     this.el('trans-title').textContent = lv.title;
-    this.el('trans-place').textContent = `${lv.place} · ${lv.duration_min} minutes`;
+    this.el('trans-place').textContent = lv.place || '';
     this.el('trans-obj').textContent = lv.objective;
+    const tt = this.el('trans-tactic'); if (tt) tt.textContent = (CAMPAIGN[lv.n] && CAMPAIGN[lv.n].tactic) || '';
     this.el('trans-text').textContent = '';
     this.show('transition');
   }
@@ -102,8 +118,9 @@ export class UIManager {
 
   openChoice(ch) {
     this.el('choice-prompt').textContent = ch.prompt;
-    this.el('choice-btn-a').textContent = '1 · ' + ch.optA;
-    this.el('choice-btn-b').textContent = '2 · ' + ch.optB;
+    const fx = CHOICE_FX[ch.id] || { a: '', b: '' };
+    this.el('choice-btn-a').innerHTML = `<span>1 · ${ch.optA}</span>${fx.a ? `<span class="choice-fx">${fx.a}</span>` : ''}`;
+    this.el('choice-btn-b').innerHTML = `<span>2 · ${ch.optB}</span>${fx.b ? `<span class="choice-fx">${fx.b}</span>` : ''}`;
     this.el('choice-modal').classList.remove('hidden');
     if (this.el('crosshair')) this.el('crosshair').style.display = 'none';
   }
@@ -199,6 +216,8 @@ export class UIManager {
   updateNavPointer(sim, camera) {
     const np = this.el('nav-pointer');
     if (!np) return;
+    const mm = this.el('map-modal');
+    if (mm && !mm.classList.contains('hidden')) { np.classList.add('hidden'); return; }
     let tx, tz, isInc = false;
     const inc = sim.incident && sim.incident.markerPos && !sim.incident.won ? sim.incident : null;
     if (inc) { tx = inc.markerPos.x; tz = inc.markerPos.z; isInc = true; }
@@ -242,6 +261,8 @@ export class UIManager {
       let px = cx + rx * Math.cos(ang), py = cy + ry * Math.sin(ang);
       // Éviter le coin haut-gauche (jauges + alerte d'urgence)
       if (px < (touch ? 152 : 260) && py < (touch ? (H < W ? 235 : 175) : 185)) px = touch ? 172 : 270;
+      // Éviter la mini-carte en haut à droite
+      if (px > W - (touch ? (H < W ? 92 : 112) : 178) && py < (touch ? (H < W ? 142 : 176) : 208)) px = W - (touch ? (H < W ? 94 : 114) : 180);
       np.style.left = Math.round(px) + 'px';
       np.style.top = Math.round(py) + 'px';
       if (rot) rot.style.transform = `rotate(${Math.round(ang * 180 / Math.PI)}deg)`;
@@ -286,9 +307,10 @@ export class UIManager {
     e('btn-serum').classList.toggle('hidden', s.inv.serum <= 0);
     e('btn-bandage').classList.toggle('hidden', s.inv.bandage <= 0);
 
-    // Objectif minimaliste (une ligne + micro-barre)
+    // Objectif militant actif : nom de l'étape + consigne dynamique courte
     const lv = sim.data.levels.find(l => l.n === sim.levelNum);
-    e('obj-text').textContent = lv ? lv.objective : '';
+    e('obj-title').textContent = sim.stageTitle || 'Objectif';
+    e('obj-text').textContent = sim.stageHint || (lv ? lv.objective : '');
     e('obj-step').textContent = `${sim.phaseIdx + 1}/${sim.phaseDurations.length}`;
     e('obj-bar-fill').style.width = (sim.phaseProgress * 100).toFixed(1) + '%';
     if (lv) e('hud-level-tag').textContent = `${lv.n} · ${lv.title}`;
@@ -310,19 +332,6 @@ export class UIManager {
         cm.classList.remove('hidden');
       } else cm.classList.add('hidden');
     } else cm.classList.add('hidden');
-
-    // Alerte d'urgence : titre + courte consigne d'action avec distance (sans long pavé de texte)
-    const incH = sim.incident && sim.incident.markerPos && !sim.incident.won ? sim.incident : null;
-    if (incH) {
-      const SHORT_HOW = {
-        wounded: 'Va au blessé, puis Agir',
-        hold: 'Reste dans le cercle jaune',
-        escort: 'Va au cercle, puis Agir',
-        decontam: 'Rejoins les balises de sérum'
-      };
-      const dInc = Math.round(Math.hypot(incH.markerPos.x - sim.player.x, incH.markerPos.z - sim.player.z));
-      e('incident-how').textContent = `${SHORT_HOW[incH.kind] || 'Rejoins le point'} · ${dInc} m`;
-    }
 
     // Pastille contextuelle de secours : visible seulement à portée d'un blessé ou d'un allié tombé à 0 PV
     const ctxEl = e('context-action');
@@ -352,11 +361,14 @@ export class UIManager {
     if (sim.qte.active) {
       qb.classList.remove('hidden');
       const prog = (sim.qte.t % sim.qte.period) / sim.qte.period;
-      const sizePx = Math.round(14 + (1 - prog) * 88);
       const mv = e('qte-moving');
+      const pw = (mv.parentElement && mv.parentElement.clientWidth) || 112;
+      const ph = (mv.parentElement && mv.parentElement.clientHeight) || 112;
+      const maxS = Math.max(18, Math.min(pw, ph) - 6);
+      const sizePx = Math.round(maxS * (0.18 + 0.82 * (1 - prog)));
       mv.style.width = sizePx + 'px'; mv.style.height = sizePx + 'px';
-      mv.style.left = Math.round((112 - sizePx) / 2) + 'px';
-      mv.style.top = Math.round((112 - sizePx) / 2) + 'px';
+      mv.style.left = Math.round((pw - sizePx) / 2) + 'px';
+      mv.style.top = Math.round((ph - sizePx) / 2) + 'px';
       mv.style.borderColor = (prog > 0.83 || prog < 0.05) ? '#e6ff00' : '#ffffff';
       for (let i = 0; i < 3; i++) {
         e('qte-pip-' + i).className = i < sim.qte.hits ? 'ok' : (i < sim.qte.beat ? 'miss' : '');

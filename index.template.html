@@ -125,6 +125,12 @@
       </div>
     </div>
     <div id="rotate-hint" class="rotate-hint hidden"><span>Tourne le téléphone à l'horizontale pour plus de confort</span><button id="rotate-hint-close" aria-label="Fermer">×</button></div>
+
+    <!-- Mini-carte du quartier : tactile / clic pour ouvrir la grande carte -->
+    <div id="minimap-box" class="minimap-box hidden" title="Ouvrir la grande carte" role="button" aria-label="Ouvrir la carte">
+      <canvas id="minimap-canvas" width="200" height="200"></canvas>
+      <div class="minimap-bar"><span class="mm-n">N ↑</span><span class="mm-btn">Carte</span></div>
+    </div>
   </div>
 
   <!-- Sous-titres -->
@@ -154,6 +160,34 @@
     </div>
   </div>
 
+  <!-- Grande carte tactique (pause pendant la consultation) -->
+  <div id="map-modal" class="modal-backdrop map-backdrop hidden">
+    <div class="map-card">
+      <div class="map-head">
+        <div>
+          <h2>Carte de mobilisation</h2>
+          <div id="map-big-sub" class="map-sub"></div>
+        </div>
+        <button id="btn-close-map" class="btn secondary map-close-btn" aria-label="Fermer la carte">Fermer (M)</button>
+      </div>
+      <div class="map-body">
+        <div class="map-canvas-wrap"><canvas id="map-big-canvas"></canvas></div>
+        <div class="map-legend">
+          <div><span class="lg tri"></span> Toi (Sacha)</div>
+          <div><span class="lg dot green"></span> Ton cortège</div>
+          <div><span class="lg ring green"></span> Groupe à rallier</div>
+          <div><span class="lg dot red"></span> CRS</div>
+          <div><span class="lg cross orange"></span> Blessé / urgence</div>
+          <div><span class="lg ring yellow"></span> Objectif de l’étape</div>
+          <div><span class="lg dash"></span> Parcours du cortège</div>
+          <div><span class="lg water"></span> Le Doubs</div>
+          <p class="map-tip">La grande carte met l’action en pause. Repère ton chemin vers l’objectif, passe par les rues claires et évite de t’isoler des ronds verts de ton cortège.</p>
+        </div>
+      </div>
+      <div class="map-foot"><button id="btn-close-map-bottom" class="btn primary">Reprendre la mobilisation</button></div>
+    </div>
+  </div>
+
   <!-- Écran de chargement -->
   <div id="screen-loader" class="screen active">
     <div class="title-box">
@@ -173,6 +207,7 @@
       <div class="menu-buttons">
         <button id="btn-play" class="btn primary">Jouer</button>
         <button id="btn-options" class="btn">Options</button>
+        <button id="btn-howto" class="btn">Comment jouer</button>
         <button id="btn-credits" class="btn secondary" style="display:none" aria-hidden="true" tabindex="-1">Crédits</button>
       </div>
     </div>
@@ -192,7 +227,7 @@
         <div><strong>Clic gauche</strong> Lancer un projectile</div><div><strong>Clic droit</strong> Esquive</div>
         <div><strong>Espace</strong> Cri de ralliement (rythme)</div><div><strong>E</strong> Interagir / blessé / parler</div>
         <div><strong>Tab</strong> Inventaire</div><div><strong>Échap</strong> Pause</div>
-        <div><strong>3–6</strong> Type de projectile</div><div><strong>G / X / R / B</strong> Masque / sérum / bandage / barricade</div>
+        <div><strong>3–6</strong> Type de projectile</div><div><strong>G / X / R / B</strong> Masque / sérum / bandage / barricade</div><div><strong>M</strong> Grande carte · <strong>E contact</strong> Écarter CRS</div>
       </div>
 <div class="controls-recap touch-recap">
         <div><strong>Joystick gauche</strong> Marcher / courir</div><div><strong>Glisser à droite</strong> Orienter la caméra</div>
@@ -214,6 +249,23 @@
     </div>
   </div>
 
+  <!-- Guide : comment jouer en militant -->
+  <div id="screen-howto" class="screen overlay-screen hidden">
+    <div class="panel-card howto-card">
+      <h2>Mener la mobilisation</h2>
+      <p class="howto-intro">C’est un jeu militant : la victoire ne vient pas du chrono, mais de ce que tu construis et tiens ensemble sur la rue.</p>
+      <div class="howto-grid">
+        <div class="howto-item"><strong>1. Objectif concret, jamais de minuteur vide</strong><span>Chaque niveau a 5 étapes actives affichées en haut. Suis la <b>flèche jaune</b> et la distance (ou <b>orange</b> pour une urgence à secourir d’abord).</span></div>
+        <div class="howto-item"><strong>2. La carte pour s’orienter</strong><span>La <b>mini-carte</b> en haut à droite montre les rues, le Doubs, ta foule (vert) et les CRS (rouge). Touche-la (ou <b>M</b>) pour la <b>grande carte</b> : le jeu se met en pause, les lieux sont nommés.</span></div>
+        <div class="howto-item"><strong>3. Faire grandir ton cortège</strong><span>Quand l’objectif dit « Rallier », va dans les <b>cercles VERTS</b> : des riverains te rejoignent vraiment et la foule passe de ~18 à 30+ manifestants. Un <b>Cri</b> réussi (rythme) rallie aussi les cercles à moins de 26 m.</span></div>
+        <div class="howto-item"><strong>4. Écarter les CRS &amp; tenir ensemble</strong><span>Pour tenir une zone jaune, reste dedans <b>avec ta manif</b> (elle grossit la barre de mission ; hors zone ça stagne). Au contact, <b>Agir (E)</b> pousse un CRS hors de la ligne presque sans Violence ; lancer des pierres/mortiers fait baisser la jauge rouge CRS (à 0 PV ils restent à terre) mais augmente la Violence (plus de charges, gaz et tirs).</span></div>
+        <div class="howto-item"><strong>5. Comprendre tes 3 barres &amp; les choix</strong><span>En haut à gauche : <b>Cortège</b> (l’unité — à 0 % la manif se disperse), <b>Violence</b> (l’escalade — au-delà de 80 les coups CRS doublent) et ta <b>Santé</b>. Aux dilemmes moraux, les effets sont écrits sur les boutons et tes actes décident de la fin (La Rue, La Préfecture ou Le Pont).</span></div>
+        <div class="howto-item"><strong>6. Jouer sans chercher ses boutons</strong><span><b>PC</b> : ZQSD/WASD marcher · Souris caméra · Clic gauche Lancer · Clic droit Esquive · Espace Cri · E Agir · 3–6 Projectile · Tab Sac · M Carte · G Masque / X Sérum / R Bandage / B Barricade.</span><span><b>Téléphone</b> : Joystick bas-gauche · Glisser sur l’écran pour la caméra · Boutons Agir / Cri / Esquive / Lancer en bas à droite · Mini-icônes du bas ou Sac pour projectiles et soins.</span></div>
+      </div>
+      <button id="btn-howto-back" class="btn primary big">Retour</button>
+    </div>
+  </div>
+
   <!-- Transition entre niveaux -->
   <div id="screen-transition" class="screen transition-screen hidden">
     <div class="trans-card">
@@ -221,6 +273,7 @@
       <h2 id="trans-title">Le cortège</h2>
       <div class="trans-place" id="trans-place">Rue des Granges · 5 minutes</div>
       <div class="trans-obj" id="trans-obj">Tenir le cortège jusqu’à la place de la Révolution</div>
+      <div class="trans-tactic" id="trans-tactic"></div>
       <p class="trans-text" id="trans-text"></p>
       <button id="btn-continue" class="btn primary big">Partir</button>
     </div>
@@ -233,6 +286,7 @@
       <div class="menu-buttons">
         <button id="btn-resume" class="btn primary">Reprendre</button>
         <button id="btn-pause-options" class="btn">Options</button>
+        <button id="btn-pause-howto" class="btn">Comment jouer</button>
         <button id="btn-quit" class="btn secondary">Quitter</button>
       </div>
       <div class="controls-recap compact">
