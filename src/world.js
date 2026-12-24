@@ -1,5 +1,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { moveActorCollide, resolveWallCircle } from './collisions.js';
+
+const GLSL_BUMP = `
+  float gPuddle = 0.0;
+  float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+  float vnoise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y); }
+  vec3 bumpPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy) {
+    vec3 vSigmaX = dFdx(surf_pos), vSigmaY = dFdy(surf_pos);
+    vec3 R1 = cross(vSigmaY, surf_norm), R2 = cross(surf_norm, vSigmaX);
+    float fDet = dot(vSigmaX, R1);
+    vec3 vGrad = sign(fDet) * (dHdxy.x * R1 + dHdxy.y * R2);
+    return normalize(abs(fDet) * surf_norm - vGrad);
+  }
+`;
 
 function findGroupName(obj) {
   const keys = ['Relief_Terrain', 'Doubs_Eau', 'Batiments', 'Fortifications', 'Remparts_Vauban', 'Ponts', 'Reperes_16_Monuments'];
@@ -57,6 +72,7 @@ export class World {
     this._fireTex = smokeTexture('rgba(255,190,60,0.95)', 'rgba(255,60,0,0)');
     this._buildEffectPools();
     this._buildObjectiveMarker();
+    this._buildContactShadows();
   }
 
   async load() {
@@ -66,7 +82,7 @@ export class World {
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8; res(t);
     }, undefined, () => res(new THREE.Texture())));
-    const [stone, stoneN, plaster, plasterN, roof, roofN, roofSlate, pav, horiz, facades, routesRaw] = await Promise.all([
+    const [stone, stoneN, plaster, plasterN, roof, roofN, roofSlate, pav, horiz, facades, routesRaw, hdri] = await Promise.all([
       load('stone_ashlar.jpg', true), load('stone_ashlar_normal.jpg', false),
       load('plaster_bes.jpg', true), load('plaster_bes_normal.jpg', false),
       load('roof_tiles.jpg', true), load('roof_tiles_normal.jpg', false),
@@ -74,27 +90,55 @@ export class World {
       load('horizon_bes.png', true),
       fetch('data/facades.json').then(r => r.json()).catch(() => ({ wins: [] })),
       fetch('data/routes.json').then(r => r.json()).catch(() => ({})),
+      new Promise(res => new HDRLoader().load('textures/german_town_street_1k.hdr', t => res(t), undefined, () => res(null))),
     ]);
     this.routesData = Array.isArray(routesRaw) ? routesRaw : Object.keys(routesRaw).sort().map(k => routesRaw[k]);
     this.terrainUniforms.tPav.value = pav;
+    this.envTex = null;
+    if (hdri) {
+      hdri.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envMap = pmrem.fromEquirectangular(hdri).texture;
+      this.envTex = hdri;
+      this.scene.environment = this.envMap;
+      this.scene.environmentIntensity = 0.62;
+      this.scene.background = new THREE.Color(0x9fb3c8);
+      if (!this.hdriDome) {
+        this.hdriDome = new THREE.Mesh(new THREE.SphereGeometry(2100, 48, 24), new THREE.MeshBasicMaterial({ map: hdri, side: THREE.BackSide, fog: false, depthWrite: false }));
+        this.hdriDome.material.color.setScalar(0.42);
+        this.hdriDome.renderOrder = -50; this.hdriDome.frustumCulled = false;
+        this.scene.add(this.hdriDome);
+      }
+      this.scene.backgroundIntensity = 0.9;
+      pmrem.dispose();
+    }
 
-    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02 });
     terrainMat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.terrainUniforms);
+      Object.assign(sh.uniforms, this.terrainUniforms, this.cobbleUniforms || {});
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vLocalPos; varying float vUpY;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocalPos = position; vUpY = normalize(mat3(modelMatrix) * objectNormal).y;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D tPav; varying vec3 vLocalPos; varying float vUpY;')
+        .replace('#include <common>', `#include <common>
+          uniform sampler2D tPav, tPaveN; varying vec3 vLocalPos; varying float vUpY;
+          float hash21p(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float vnoisep(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash21p(i), hash21p(i+vec2(1,0)), f.x), mix(hash21p(i+vec2(0,1)), hash21p(i+vec2(1,1)), f.x), f.y); }
+          float gPuddle = 0.0;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 pavT = texture2D(tPav, vLocalPos.xz * 0.45).rgb;
-          float lum = clamp(dot(pavT, vec3(0.333)) * 2.1, 0.42, 1.32);
-          vec3 pavCol = mix(vec3(0.34, 0.33, 0.31), vec3(0.60, 0.58, 0.54), lum);
-          diffuseColor.rgb = pavCol * (0.62 + diffuseColor.rgb * 0.52);
-        `);
+          vec3 pavT = texture2D(tPav, vLocalPos.xz * 0.52).rgb;
+          float pn = vnoisep(vLocalPos.xz * 0.085) * 0.7 + vnoisep(vLocalPos.xz * 0.21) * 0.3;
+          gPuddle = smoothstep(0.65, 0.75, pn) * step(0.6, vUpY);
+          diffuseColor.rgb = pavT * vec3(0.94, 0.93, 0.92) * (0.86 + diffuseColor.rgb * 0.3) * (1.0 - 0.44 * gPuddle);
+        `)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.88, 0.08, gPuddle);')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          vec3 mnP = texture2D(tPaveN, vLocalPos.xz * 0.52).xyz * 2.0 - 1.0;
+          vec3 nWP = vec3(0.0, 1.0, 0.0) + vec3(mnP.x, 0.0, mnP.y) * (0.85 * (1.0 - gPuddle)) * step(0.5, vUpY);
+          normal = normalize((viewMatrix * vec4(normalize(nWP), 0.0)).xyz);`);
     };
 
-    const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x1d626b, roughness: 0.2, metalness: 0.05, clearcoat: 0.8 });
+    const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x1d626b, roughness: 0.16, metalness: 0.05, clearcoat: 0.9 });
     waterMat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = this.waterUniforms.uTime;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = position;');
@@ -104,34 +148,52 @@ export class World {
           normal = normalize(normal + vec3(w1 * 0.08, w1 * 0.05, 0.0));`);
     };
 
+    this.stoneUniforms = {
+      tStoneP: { value: null }, tStonePN: { value: null },
+      tPlasterP: { value: null }, tPlasterPN: { value: null },
+      tRoof: { value: roof }, tRoofSlate: { value: roofSlate },
+    };
     const makeStone = (stoneOnly) => {
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 });
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.0 });
       m.onBeforeCompile = (sh) => {
-        sh.uniforms.tStone = { value: stone }; sh.uniforms.tPlaster = { value: plaster };
-        sh.uniforms.tRoof = { value: roof }; sh.uniforms.tRoofSlate = { value: roofSlate };
-        sh.uniforms.tStoneN = { value: stoneN }; sh.uniforms.tRoofN = { value: roofN };
-        sh.uniforms.uStoneOnly = { value: stoneOnly ? 1.0 : 0.0 };
+        Object.assign(sh.uniforms, this.stoneUniforms, { uStoneOnly: { value: stoneOnly ? 1.0 : 0.0 } });
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos; varying vec3 vTriN;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTriPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTriN = normalize(mat3(modelMatrix) * objectNormal);');
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            uniform sampler2D tStone, tPlaster, tRoof, tRoofSlate, tStoneN, tRoofN;
+            uniform sampler2D tStoneP, tStonePN, tPlasterP, tPlasterPN, tRoof, tRoofSlate;
             uniform float uStoneOnly; varying vec3 vTriPos; varying vec3 vTriN;`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             vec3 nW = normalize(vTriN);
-            float upness = clamp(nW.y, 0.0, 1.0);
-            float wallM = 1.0 - smoothstep(0.45, 0.72, upness);
+            float wallM = 1.0 - smoothstep(0.48, 0.7, clamp(nW.y, 0.0, 1.0));
             float wx = smoothstep(0.38, 0.62, abs(nW.x) / max(0.001, abs(nW.x) + abs(nW.z)));
-            vec2 wuv = mix(vTriPos.xy, vTriPos.zy, wx) * vec2(0.50, 0.77);
-            float bh = fract(sin(dot(floor(vTriPos.xz / 34.0), vec2(12.9898, 78.233))) * 43758.5453);
-            vec3 wallCol = mix(texture2D(tStone, wuv).rgb * 1.1, texture2D(tPlaster, wuv * 2.1).rgb * vec3(1.18, 1.12, 1.0), step(0.55, bh) * (1.0 - uStoneOnly));
-            vec3 roofCol = mix(texture2D(tRoof, vTriPos.xz * 0.13).rgb, texture2D(tRoofSlate, vTriPos.xz * 0.16).rgb, step(0.64, bh));
-            diffuseColor.rgb = mix(roofCol, wallCol, wallM) * (0.84 + diffuseColor.rgb * 0.34);`);
+            vec2 wuv = mix(vTriPos.xy, vTriPos.zy, wx) * 0.52;
+            float bVar = fract(sin(dot(floor(vTriPos.xz / 38.0), vec2(12.9898, 78.233))) * 43758.5453);
+            vec3 stoneC = min(vec3(0.95), texture2D(tStoneP, wuv).rgb * vec3(4.8, 4.45, 3.85));
+            vec3 wallCol = mix(stoneC, stoneC * vec3(0.92, 0.95, 1.02), step(0.5, bVar) * 0.5);
+            vec3 roofCol = mix(texture2D(tRoof, vTriPos.xz * 0.16).rgb, texture2D(tRoofSlate, vTriPos.xz * 0.18).rgb, step(0.64, bVar));
+            diffuseColor.rgb = mix(roofCol, wallCol, wallM);`)
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+            float wxN = smoothstep(0.38, 0.62, abs(normal.x) / max(0.001, abs(normal.x) + abs(normal.z)));
+            vec2 wuvN = mix(vTriPos.xy, vTriPos.zy, wxN) * 0.52;
+            vec3 mnW = texture2D(tStonePN, wuvN).xyz * 2.0 - 1.0;
+            vec3 tangPert = mix(vec3(mnW.x, mnW.y, 0.0), vec3(0.0, mnW.y, mnW.x), wxN);
+            normal = normalize(normal + (viewMatrix * vec4(tangPert, 0.0)).xyz * 0.55);`);
       };
       return m;
     };
 
+    const [cobD, cobN, stD, stN, plD, plN] = await Promise.all([
+      load('cobblePBR_diff.jpg', true), load('cobblePBR_nor.jpg', false),
+      load('stonePBR_diff.jpg', true), load('stonePBR_nor.jpg', false),
+      load('plasterPBR_diff.jpg', true), load('plasterPBR_nor.jpg', false),
+    ]);
+    for (const t of [cobD, cobN, stD, stN, plD, plN]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; }
+    cobD.minFilter = cobN.minFilter = stD.minFilter = stN.minFilter = plD.minFilter = plN.minFilter = THREE.LinearMipmapLinearFilter;
+    this.terrainUniforms.tPav.value = cobD; this.terrainUniforms.tPaveN = { value: cobN };
+    this.cobbleUniforms = { tPav: { value: cobD }, tPaveN: { value: cobN } };
+    if (this.stoneUniforms) { this.stoneUniforms.tStoneP.value = stD; this.stoneUniforms.tStonePN.value = stN; this.stoneUniforms.tPlasterP.value = plD; this.stoneUniforms.tPlasterPN.value = plN; }
     const stoneMat = makeStone(false), bridgeMat = makeStone(true);
     horiz.wrapS = THREE.RepeatWrapping; horiz.wrapT = THREE.ClampToEdgeWrapping;
     this.horizonRing = new THREE.Mesh(new THREE.CylinderGeometry(4600, 4600, 920, 96, 1, true),
@@ -158,6 +220,11 @@ export class World {
 
     this._buildWindowsAndAwnings(facades);
     this._buildStreetProps();
+    this.propCircles = [];
+    for (const [bx, bz] of (this.binSpots || [])) this.propCircles.push({ x: bx, z: bz, r: 0.31 });
+    this._buildParkedCars();
+    this._loadConcreteBarriers();
+    this._buildIncidentMarker();
     this._buildPrefectureGrille();
     return this;
   }
@@ -246,6 +313,9 @@ export class World {
       return hit;
     };
 
+    this._wallBuckets = buckets; this._wallTrisF32 = new Float32Array(tris); this._wallB = B;
+    this._wallStamp = new Uint32Array(tris.length / 9); this._wallQueryId = 0;
+
     // 2) Parcourir les rues des 5 niveaux et détecter les façades face à la chaussée
     const routes = this.routesData || [];
     const facSpots = [];
@@ -331,12 +401,26 @@ export class World {
       this.scene.add(im);
     };
     const stoneFrameMat = new THREE.MeshStandardMaterial({ color: 0xded3bd, roughness: 0.78 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x1b2733, roughness: 0.18, metalness: 0.55 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x8199ab, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.3 });
     const doorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
     makeInst(frameWideMatrices, stoneFrameMat);
     makeInst(doorMatrices, doorMat, doorCol);
     makeInst(frameMatrices, stoneFrameMat, null, new THREE.BoxGeometry(1, 1, 0.075));
     makeInst(glassMatrices, glassMat);
+    // Croisées de fenêtres : meneau vertical + traverse horizontale en bois peint clair
+    const mullionMatrices = [];
+    const d2 = new THREE.Object3D(), posM = new THREE.Vector3(), quatM = new THREE.Quaternion(), sclM = new THREE.Vector3();
+    for (const gm of glassMatrices) {
+      gm.decompose(posM, quatM, sclM);
+      d2.position.copy(posM).add(new THREE.Vector3(0, 0, 0.065).applyQuaternion(quatM));
+      d2.quaternion.copy(quatM);
+      d2.scale.set(0.045, sclM.y, 1); d2.updateMatrix(); mullionMatrices.push(d2.matrix.clone());
+      d2.scale.set(sclM.x, 0.04, 1); d2.position.y -= sclM.y * 0.14; d2.updateMatrix(); mullionMatrices.push(d2.matrix.clone());
+    }
+    const imMul = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.028), new THREE.MeshStandardMaterial({ color: 0xeae4d8, roughness: 0.62 }), mullionMatrices.length);
+    for (let i = 0; i < mullionMatrices.length; i++) imMul.setMatrixAt(i, mullionMatrices[i]);
+    imMul.instanceMatrix.needsUpdate = true; imMul.receiveShadow = true;
+    this.scene.add(imMul);
     if (appuiMatrices.length) {
       const imA = new THREE.InstancedMesh(new THREE.BoxGeometry(1.36, 0.09, 0.12), stoneFrameMat, appuiMatrices.length);
       for (let i = 0; i < appuiMatrices.length; i++) imA.setMatrixAt(i, appuiMatrices[i]);
@@ -544,6 +628,250 @@ export class World {
     this.impacts.push({ sp, t: 0, scale });
   }
 
+
+  // Collisions publiques au metre pres
+  resolveActor(x, z, r = 0.33, yFoot) { return resolveWallCircle(this, x, z, r, yFoot); }
+  moveActor(x, z, dx, dz, r = 0.33) { return moveActorCollide(this, this.nav, x, z, dx, dz, r); }
+
+  _buildIncidentMarker() {
+    const grp = new THREE.Group();
+    this.incBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.55, 34, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffb52e, transparent: true, opacity: 0.24, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    this.incBeam.position.y = 17; grp.add(this.incBeam);
+    this.incRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 64),
+      new THREE.MeshBasicMaterial({ color: 0xffc138, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+    this.incRing.rotation.x = -Math.PI / 2; this.incRing.position.y = 0.06; grp.add(this.incRing);
+    grp.visible = false;
+    this.scene.add(grp);
+    this.incidentMarker = grp;
+  }
+
+  _buildParkedCars() {
+    const d = new THREE.Object3D();
+    const bodyShape = new THREE.Shape();
+    bodyShape.moveTo(-2.18, 0.32); bodyShape.lineTo(-2.21, 0.62); bodyShape.quadraticCurveTo(-2.20, 0.87, -2.02, 0.91);
+    bodyShape.lineTo(-1.32, 0.94); bodyShape.lineTo(1.20, 0.92); bodyShape.lineTo(2.02, 0.89);
+    bodyShape.quadraticCurveTo(2.22, 0.87, 2.21, 0.60); bodyShape.lineTo(2.16, 0.32); bodyShape.lineTo(1.80, 0.26); bodyShape.lineTo(-1.80, 0.26); bodyShape.closePath();
+    const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, { depth: 1.64, bevelEnabled: true, bevelThickness: 0.055, bevelSize: 0.055, bevelSegments: 2, curveSegments: 6 });
+    bodyGeo.translate(0, 0, -0.82);
+
+    const glassShape = new THREE.Shape();
+    glassShape.moveTo(-1.40, 0.90); glassShape.lineTo(-0.76, 1.40); glassShape.lineTo(0.44, 1.40); glassShape.lineTo(1.22, 0.90); glassShape.closePath();
+    const glassGeo = new THREE.ExtrudeGeometry(glassShape, { depth: 1.44, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 1, curveSegments: 4 });
+    glassGeo.translate(0, 0, -0.72);
+    const roofGeo = new THREE.BoxGeometry(1.22, 0.055, 1.46); roofGeo.translate(-0.16, 1.425, 0);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.24, 16); wheelGeo.rotateX(Math.PI / 2);
+    const rimGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.255, 12); rimGeo.rotateX(Math.PI / 2);
+    const headGeo = new THREE.BoxGeometry(0.08, 0.11, 0.32);
+    const tailGeo = new THREE.BoxGeometry(0.08, 0.12, 0.34);
+    const plateGeo = new THREE.BoxGeometry(0.025, 0.10, 0.46);
+
+    const spots = [];
+    const occ = new Set();
+    const routes = this.routesData || [];
+    const keyPts = [];
+    for (const lv of routes) {
+      if (lv.start) keyPts.push(lv.start);
+      for (const ph of (lv.phases || [])) keyPts.push(ph);
+    }
+    const tryAddCar = (cx, cz, ang) => {
+      const gx = Math.floor(cx / 7), gz = Math.floor(cz / 7);
+      for (let ax = gx - 1; ax <= gx + 1; ax++) for (let az = gz - 1; az <= gz + 1; az++) {
+        const key = ax + ',' + az;
+        if (occ.has(key)) return false;
+      }
+      const cA = Math.cos(ang), sA = Math.sin(ang);
+      for (const [lx, lz] of [[-2.2, -0.88], [-2.2, 0.88], [2.2, -0.88], [2.2, 0.88], [0, 0], [0, -0.9], [0, 0.9]]) {
+        const wx = cx + lx * cA + lz * sA, wz = cz - lx * sA + lz * cA;
+        if (!this.nav.isWalkable(wx, wz, false)) return false;
+      }
+      // Garer parallele a l'axe : la carrosserie est orientee avec local +X = longueur (localToWorld)
+      occ.add(gx + ',' + gz); occ.add((gx + 1) + ',' + gz); occ.add((gx - 1) + ',' + gz);
+      spots.push({ x: cx, z: cz, ang });
+      return true;
+    };
+    // 3a) Prioritaire : voitures garées le long des chemins des niveaux (bord de chaussée +-6.4 m, couloir central libre)
+    for (const lv of routes) {
+      const pts = [];
+      if (lv.start) pts.push(lv.start);
+      for (const ph of (lv.phases || [])) pts.push(ph);
+      for (let k = 0; k < pts.length - 1; k++) {
+        const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
+        const len = Math.hypot(bx - ax, bz - az); if (len < 5) continue;
+        const ux = (bx - ax) / len, uz = (bz - az) / len, nx = -uz, nz = ux;
+        const yaw = Math.atan2(-uz, ux); // longueur locale +X le long de (ux,uz)
+        for (let d = 7; d < len - 5 && spots.length < 76; d += 19) {
+          const side = (Math.floor(d / 19) % 2 === 0) ? 1 : -1;
+          const cx = ax + ux * d + nx * side * 6.4, cz = az + uz * d + nz * side * 6.4;
+          tryAddCar(cx, cz, yaw);
+        }
+      }
+    }
+    // 3b) Complement le long des facades jusqu'a 76
+    for (let i = 0; i < (this._wallSpots || []).length && spots.length < 76; i++) {
+      const s = this._wallSpots[i];
+      const cx = s.hx + s.fx * 2.42, cz = s.hz + s.fz * 2.42;
+      const gx = Math.floor(cx / 8), gz = Math.floor(cz / 8), gk = gx + ',' + gz;
+      if (occ.has(gk)) continue;
+      if (keyPts.some(kp => Math.hypot(kp[0] - cx, kp[1] - cz) < 13)) continue;
+      const tx = -s.fz, tz = s.fx;
+      const ang = Math.atan2(-tz, tx);
+      const cA = Math.cos(ang), sA = Math.sin(ang);
+      let ok = true;
+      for (const [lx, lz] of [[-2.2, -0.88], [-2.2, 0.88], [2.2, -0.88], [2.2, 0.88], [0, 0]]) {
+        const wx = cx + lx * cA + lz * sA, wz = cz - lx * sA + lz * cA;
+        if (!this.nav.isWalkable(wx, wz, false)) { ok = false; break; }
+      }
+      if (!ok) continue;
+      // Ne pas chevaucher les poteaux de lampes (a 1.05 m du mur)
+      const lampDist = Math.hypot(s.hx - cx, s.hz - cz);
+      if (lampDist < 2.0) continue;
+      occ.add(gk);
+      spots.push({ x: cx, z: cz, ang, key: i });
+      if (spots.length >= 76) break;
+    }
+
+    const n = Math.max(1, spots.length);
+    const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.52, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.11 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x283a47, metalness: 0.92, roughness: 0.06, envMapIntensity: 1.35 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x161718, roughness: 0.88, metalness: 0.02 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.26, metalness: 0.85 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xf6f2df, emissive: 0xfff4cc, emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.5 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0xa31614, emissive: 0x80100d, emissiveIntensity: 0.35, roughness: 0.25 });
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0xeeeff1, roughness: 0.5 });
+    const roofMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.52, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.11 });
+
+    const bodyIM = new THREE.InstancedMesh(bodyGeo, bodyMat, n);
+    const roofIM = new THREE.InstancedMesh(roofGeo, roofMat, n);
+    const glassIM = new THREE.InstancedMesh(glassGeo, glassMat, n);
+    const wheelIM = new THREE.InstancedMesh(wheelGeo, tireMat, n * 4);
+    const rimIM = new THREE.InstancedMesh(rimGeo, rimMat, n * 4);
+    const headIM = new THREE.InstancedMesh(headGeo, headMat, n * 2);
+    const tailIM = new THREE.InstancedMesh(tailGeo, tailMat, n * 2);
+    const plateIM = new THREE.InstancedMesh(plateGeo, plateMat, n * 2);
+
+    const cols = [0x343a40, 0xb8bdc3, 0xe3e1dc, 0x1e2c44, 0x5e1d1d, 0x1a1c1f, 0x6e7378, 0x2d4739];
+    const localToWorld = (bx, bz, ang, lx, lz) => [bx + lx * Math.cos(ang) + lz * Math.sin(ang), bz - lx * Math.sin(ang) + lz * Math.cos(ang)];
+    this.carObstacles = [];
+
+    for (let i = 0; i < n; i++) {
+      const sp = spots[i] || { x: 0, z: -500, ang: 0 };
+      const gy = spots[i] ? this.nav.groundY(sp.x, sp.z) : -500;
+      d.position.set(sp.x, gy, sp.z); d.rotation.set(0, sp.ang, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+      bodyIM.setMatrixAt(i, d.matrix); roofIM.setMatrixAt(i, d.matrix); glassIM.setMatrixAt(i, d.matrix);
+      const col = new THREE.Color(cols[i % cols.length]);
+      bodyIM.setColorAt(i, col); roofIM.setColorAt(i, col);
+      let wi = 0;
+      for (const [lx, lz] of [[-1.40, -0.80], [-1.40, 0.80], [1.40, -0.80], [1.40, 0.80]]) {
+        const [wx, wz] = localToWorld(sp.x, sp.z, sp.ang, lx, lz);
+        d.position.set(wx, gy + 0.33, wz); d.updateMatrix();
+        wheelIM.setMatrixAt(i * 4 + wi, d.matrix); rimIM.setMatrixAt(i * 4 + wi, d.matrix);
+        wi++;
+      }
+      for (let k = 0; k < 2; k++) {
+        const side = k === 0 ? -0.60 : 0.60;
+        let [wx, wz] = localToWorld(sp.x, sp.z, sp.ang, 2.205, side);
+        d.position.set(wx, gy + 0.73, wz); d.updateMatrix(); headIM.setMatrixAt(i * 2 + k, d.matrix);
+        [wx, wz] = localToWorld(sp.x, sp.z, sp.ang, -2.205, side);
+        d.position.set(wx, gy + 0.73, wz); d.updateMatrix(); tailIM.setMatrixAt(i * 2 + k, d.matrix);
+        [wx, wz] = localToWorld(sp.x, sp.z, sp.ang, k === 0 ? 2.225 : -2.225, 0);
+        d.position.set(wx, gy + 0.48, wz); d.updateMatrix(); plateIM.setMatrixAt(i * 2 + k, d.matrix);
+      }
+      if (spots[i]) this.carObstacles.push({ x: sp.x, z: sp.z, hw: 2.24, hl: 0.88, ang: sp.ang });
+    }
+    for (const im of [bodyIM, roofIM, glassIM, wheelIM, rimIM, headIM, tailIM, plateIM]) {
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.castShadow = im !== headIM && im !== tailIM && im !== plateIM;
+      im.receiveShadow = true;
+      this.scene.add(im);
+    }
+    console.info('[world] voitures garées réalistes:', spots.length);
+  }
+
+  async _loadConcreteBarriers() {
+    try {
+      const gltf = await new Promise(res => new GLTFLoader().load('models/concrete_road_barrier_02/concrete_road_barrier_02.gltf', res, undefined, () => res(null)));
+      if (!gltf) return;
+      let srcMesh = null;
+      (gltf.scene || gltf.scenes[0]).traverse(o => { if (o.isMesh && !srcMesh) srcMesh = o; });
+      if (!srcMesh) return;
+      srcMesh.geometry.computeBoundingBox();
+      const bb = srcMesh.geometry.boundingBox, sz = new THREE.Vector3(); bb.getSize(sz);
+      const longDim = Math.max(sz.x, sz.z);
+      const scale = 2.0 / (longDim || 2);
+      // Oriente la barriere selon le grand axe
+      const baseRotY = sz.z > sz.x ? 0 : Math.PI / 2;
+
+      const spots = [];
+      for (const lv of (this.routesData || [])) {
+        const st = lv.start; if (!st) continue;
+        const ph = (lv.phases && lv.phases[0]) || [st[0] + 20, st[1]];
+        const dx = ph[0] - st[0], dz = ph[1] - st[1], l = Math.hypot(dx, dz) || 1;
+        const ux = dx / l, uz = dz / l, nx = -uz, nz = ux;
+        for (let k = -4; k <= 4; k++) {
+          if (k === 0 || k === 3) continue; // passages ouverts
+          const x = st[0] + ux * 22 + nx * k * 2.6, z = st[1] + uz * 22 + nz * k * 2.6;
+          if (!this.nav.isWalkable(x, z, false)) continue;
+          spots.push({ x, z, ang: Math.atan2(ux, uz) });
+        }
+      }
+      if (!spots.length) return;
+      const im = new THREE.InstancedMesh(srcMesh.geometry, srcMesh.material, spots.length);
+      const d = new THREE.Object3D();
+      for (let i = 0; i < spots.length; i++) {
+        const sp = spots[i], gy = this.nav.groundY(sp.x, sp.z);
+        d.position.set(sp.x, gy - bb.min.y * scale, sp.z);
+        d.rotation.set(0, sp.ang + baseRotY, 0);
+        d.scale.setScalar(scale); d.updateMatrix();
+        im.setMatrixAt(i, d.matrix);
+        // Capsule de collision le long des 2 m de la barriere
+        for (const off of [-0.62, 0, 0.62]) {
+          const wx = sp.x + Math.sin(sp.ang) * off, wz = sp.z + Math.cos(sp.ang) * off;
+          this.propCircles.push({ x: wx, z: wz, r: 0.36 });
+        }
+      }
+      im.instanceMatrix.needsUpdate = true;
+      im.castShadow = true; im.receiveShadow = true;
+      this.scene.add(im);
+      console.info('[world] barrières béton CC0 placées:', spots.length);
+    } catch (e) { console.warn('[world] barrières béton non chargées:', e); }
+  }
+
+
+  _buildContactShadows() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 3, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(0,0,0,0.62)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    const geo = new THREE.PlaneGeometry(1.1, 0.72); geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.contactShadowMax = 90;
+    this.contactShadows = new THREE.InstancedMesh(geo, mat, this.contactShadowMax);
+    this.contactShadows.frustumCulled = false; this.contactShadows.renderOrder = 2;
+    this.scene.add(this.contactShadows);
+  }
+
+  _syncContactShadows(sim) {
+    if (!this.contactShadows) return;
+    const d = new THREE.Object3D();
+    const list = [{ x: sim.player.x, z: sim.player.z, yaw: sim.player.yaw }];
+    for (const a of sim.allies) if (!a.removed && Math.hypot(a.x - sim.player.x, a.z - sim.player.z) < 40) list.push(a);
+    for (const c of sim.crs) if (c.active && c.state !== 'down' && Math.hypot(c.x - sim.player.x, c.z - sim.player.z) < 40) list.push(c);
+    const N = this.contactShadowMax;
+    for (let i = 0; i < N; i++) {
+      const e = list[i];
+      if (!e) { d.position.set(0, -500, 0); d.scale.setScalar(0.001); }
+      else { d.position.set(e.x, this.nav.groundY(e.x, e.z) + 0.03, e.z); d.scale.setScalar(1); }
+      d.rotation.set(0, e ? e.yaw : 0, 0); d.updateMatrix();
+      this.contactShadows.setMatrixAt(i, d.matrix);
+    }
+    this.contactShadows.instanceMatrix.needsUpdate = true;
+  }
+
   setAtmosphere(n) {
     this.levelN = n;
     this.levelN = n;
@@ -555,6 +883,20 @@ export class World {
       5: { bg: 0x8fa3bf, sunC: 0xdce8ff, sunI: 1.65, hemiI: 0.52, fog: 0x9badc6, fogD: 0.0016, sunOff: [-62, 48, -48] },
     };
     const p = presets[n] || presets[1];
+    if (this.envTex) {
+      this.scene.background = new THREE.Color(0x9fb3c8);
+      if (this.hdriDome) this.hdriDome.visible = true;
+      const envPreset = { 1: [0.88, 1.05, 0.42, 2.7], 2: [0.75, 0.88, 0.38, 1.8], 3: [0.86, 1.02, 0.42, 2.3], 4: [0.8, 0.95, 0.38, 2.3], 5: [0.75, 0.9, 0.36, 2.0] }[n] || [0.85, 1.0, 0.4, 2.6];
+      this.scene.backgroundIntensity = envPreset[0];
+      this.scene.environmentIntensity = envPreset[1];
+      if (this.skyDome) this.skyDome.visible = false;
+      if (this.horizonRing) this.horizonRing.visible = false;
+      this.scene.fog.color.setHex(p.fog); this.scene.fog.density = p.fogD * 0.82;
+      this.sun.color.setHex(p.sunC); this.sun.intensity = envPreset[3];
+      this.hemi.intensity = envPreset[2];
+      this._sunOff = new THREE.Vector3(...p.sunOff);
+      return;
+    }
     if (!this.skyDome) {
       const skyMat = new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
@@ -611,13 +953,30 @@ export class World {
       this.objRing.material.opacity = 0.45 + 0.2 * Math.sin(this.time * 2.5);
     } else this.objectiveMarker.visible = false;
 
+    if (this.incidentMarker) {
+      const inc = sim.incident;
+      if (inc && inc.markerPos && !sim.ended) {
+        this.incidentMarker.visible = true;
+        const mx = inc.markerPos.x, mz = inc.markerPos.z;
+        const gy = this.nav.groundY(mx, mz);
+        this.incidentMarker.position.set(mx, gy, mz);
+        const rr = inc.kind === 'hold' ? (inc.radius || 10) : 4.5;
+        this.incRing.scale.set(rr, 1, rr);
+        this.incRing.material.opacity = 0.52 + 0.22 * Math.sin(this.time * 4.5);
+        this.incBeam.material.opacity = 0.18 + 0.1 * Math.sin(this.time * 3.5);
+      } else this.incidentMarker.visible = false;
+    }
+
     // La shadow map suit Sacha (centre serré pour des ombres nettes à hauteur humaine)
     if (sim.player) {
       const sp = sim.player, sgy = this.nav.groundY(sp.x, sp.z);
       this.sun.target.position.set(sp.x, sgy, sp.z);
-      this.sun.position.set(sp.x + 34, sgy + 68, sp.z + 26);
+      this.sun.position.set(sp.x - 30, sgy + 68, sp.z + 18);
       this.sun.target.updateMatrixWorld();
     }
+
+    if (this.hdriDome && sim.player) { this.hdriDome.position.set(sim.player.x, sim.player.y || this.nav.groundY(sim.player.x, sim.player.z), sim.player.z); this.hdriDome.visible = true; }
+    this._syncContactShadows(sim);
 
     // Gaz zones
     for (let i = 0; i < this.gasMeshes.length; i++) {

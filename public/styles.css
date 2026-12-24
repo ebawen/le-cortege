@@ -285,3 +285,28 @@ body.touch-mode .opt-row.chk input { width: 26px; height: 26px; }
   body.touch-mode #screen-options .opt-sound input[type=range] { flex: 1; width: auto; height: 8px; margin: 0; }
   body.touch-mode #screen-options .controls-recap { grid-template-columns: 1fr 1fr; max-height: 96px; overflow-y: auto; }
 }
+
+/* Bandeau d'incidents d'urgence (scénario actif) */
+.incident-box { position: absolute; top: 176px; left: 18px; width: 322px; background: linear-gradient(180deg, rgba(24,16,10,0.9), rgba(12,12,14,0.88)); border: 1px solid rgba(255,178,46,0.65); border-left: 4px solid #ffb52e; border-radius: 9px; padding: 9px 11px; box-shadow: 0 8px 22px rgba(0,0,0,0.38); color: #f6efe2; pointer-events: none; }
+.incident-box.incident-danger { border-color: rgba(255,86,62,0.85); border-left-color: #ff4a32; animation: incPulse 1s ease-in-out infinite alternate; }
+.incident-box.incident-win { border-color: rgba(96,220,120,0.85); border-left-color: #4be06e; }
+.incident-top { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; color: #ffca5c; }
+.incident-box.incident-danger .incident-top, .incident-box.incident-danger .incident-time { color: #ff7b64; }
+.incident-box.incident-win .incident-top { color: #7df29c; }
+.incident-time { font-variant-numeric: tabular-nums; font-size: 12px; }
+.incident-title { margin-top: 3px; font-size: 13.5px; font-weight: 700; line-height: 1.2; }
+.incident-how { margin-top: 3px; font-size: 11px; line-height: 1.28; color: rgba(242,236,224,0.86); }
+.incident-bar-track { margin-top: 6px; height: 4px; background: rgba(255,255,255,0.13); border-radius: 3px; overflow: hidden; }
+.incident-bar-fill { height: 100%; background: linear-gradient(90deg, #ffb52e, #ffe08a); border-radius: 3px; transition: width 0.15s linear; }
+@keyframes incPulse { from { box-shadow: 0 0 0 rgba(255,74,50,0); } to { box-shadow: 0 0 18px rgba(255,74,50,0.45); } }
+
+body.touch-mode .incident-box { top: 123px; left: 8px; width: 198px; padding: 5px 8px; border-radius: 7px; border-left-width: 3px; }
+body.touch-mode .incident-top { font-size: 9px; letter-spacing: 0.4px; }
+body.touch-mode .incident-time { font-size: 10px; }
+body.touch-mode .incident-title { font-size: 11.5px; margin-top: 2px; }
+body.touch-mode .incident-how { font-size: 10px; margin-top: 2px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body.touch-mode .incident-bar-track { margin-top: 4px; height: 3px; }
+
+@media (orientation: portrait) {
+  body.touch-mode .incident-box { top: 262px; left: 8px; width: 182px; }
+}

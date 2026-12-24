@@ -328,8 +328,27 @@ export class CharacterSystem {
     this.flagCount = 5;
     const poleGeo = new THREE.CylinderGeometry(0.016, 0.016, 2.7, 5); poleGeo.translate(0, 1.35, 0);
     this.flagPoles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0x9b8464 }), this.flagCount);
-    const flagGeo = new THREE.PlaneGeometry(1.2, 0.74); flagGeo.translate(0.6, 2.22, 0);
-    this.flagCloths = new THREE.InstancedMesh(flagGeo, new THREE.MeshStandardMaterial({ color: 0xc9231b, side: THREE.DoubleSide, roughness: 0.75 }), this.flagCount);
+    const flagGeo = new THREE.PlaneGeometry(1.2, 0.74, 14, 8); flagGeo.translate(0.6, 2.22, 0);
+    this._flagUniforms = { uFlagTime: { value: 0 } };
+    const fc = document.createElement('canvas'); fc.width = 256; fc.height = 160;
+    const fg = fc.getContext('2d');
+    fg.fillStyle = '#a3241f'; fg.fillRect(0, 0, 256, 160);
+    fg.fillStyle = 'rgba(255,255,255,0.04)'; for (let y = 0; y < 160; y += 4) fg.fillRect(0, y, 256, 1);
+    fg.fillStyle = '#f2efe9'; fg.beginPath(); fg.arc(112, 80, 46, 0, Math.PI * 2); fg.fill();
+    fg.fillStyle = '#181818';
+    fg.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 === 0 ? 31 : 13, a = -Math.PI / 2 + i * Math.PI / 5; const px = 112 + Math.cos(a) * r, py = 80 + Math.sin(a) * r; if (i === 0) fg.moveTo(px, py); else fg.lineTo(px, py); }
+    fg.closePath(); fg.fill();
+    fg.fillStyle = '#d8b13b'; fg.fillRect(6, 0, 8, 160);
+    const fTex = new THREE.CanvasTexture(fc); fTex.colorSpace = THREE.SRGBColorSpace;
+    const flagMat = new THREE.MeshStandardMaterial({ map: fTex, side: THREE.DoubleSide, roughness: 0.9, metalness: 0.0 });
+    flagMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uFlagTime = this._flagUniforms.uFlagTime;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uFlagTime;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat fxN = clamp(position.x / 1.2, 0.0, 1.0); float wN = fxN * 8.5 - uFlagTime * 6.2 + instanceMatrix[3].x * 0.7; objectNormal = normalize(objectNormal + vec3(-cos(wN) * 0.9 * fxN, 0.0, 0.0));')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fxW = clamp(position.x / 1.2, 0.0, 1.0); float waveA = fxW * 8.5 - uFlagTime * 6.2 + instanceMatrix[3].x * 0.7; transformed.z += sin(waveA) * 0.24 * fxW + sin(fxW * 17.0 - uFlagTime * 9.0) * 0.035 * fxW; transformed.y -= fxW * fxW * 0.13; ');
+    };
+    this.flagCloths = new THREE.InstancedMesh(flagGeo, flagMat, this.flagCount);
     this.flagPoles.frustumCulled = false; this.flagCloths.frustumCulled = false;
     this.root.add(this.flagPoles); this.root.add(this.flagCloths);
     this._dummy = new THREE.Object3D();
@@ -436,6 +455,7 @@ export class CharacterSystem {
   }
 
   _syncDistant(sim, time) {
+    if (this._flagUniforms) this._flagUniforms.uFlagTime.value = time;
     // Plus aucune silhouette géométrique factice : uniquement les modèles humains articulés.
     if (this.distBodies && this.distBodies.visible) { this.distBodies.visible = false; this.distHeads.visible = false; }
     const d = this._dummy;

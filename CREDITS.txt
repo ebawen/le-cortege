@@ -15,6 +15,10 @@ Moteur de rendu : Three.js — licence MIT (Copyright © 2010-2024 three.js auth
 Maquette urbaine de La Boucle (Besançon) : données © contributeurs OpenStreetMap,
 licence ODbL 1.0. Relevés et repères géographiques réels des rues de Besançon.
 
-Textures de surface (pierre, enduit, toitures, pavés) : Poly Haven, licence CC0.
+Textures de surface et environnement : Poly Haven, licence CC0 (https://polyhaven.com).
+- HDRI d'éclairage et ciel : german_town_street (CC0).
+- Textures PBR photographiques 1K (diffuse + normal maps) : large_sandstone_blocks,
+  plaster_stone_wall_01, cobblestone_floor_02 (CC0).
+- Modèle 3D barrière de route béton PBR : concrete_road_barrier_02 (CC0).
 
 Serveur de déploiement : Python 3.12 (licence PSF).

@@ -1,4 +1,5 @@
 // Simulation — La Boucle : Le Cortège
+import { IncidentDirector } from './director.js';
 // Mécaniques conformes au cahier des charges : 6 barres, foule, CRS, gaz, projectiles, barricades, choix moraux, 3 fins.
 
 export const SCALE_U_PER_M = 1.0; // 1 personne de 1,75 m = 5,05 unités monde
@@ -166,6 +167,9 @@ export class Simulation {
     this._setupAlliesAndCRS(true);
     this._spawnLevelPickups();
 
+    if (!this.director) this.director = new IncidentDirector(this);
+    this.director.reset();
+    this.incident = null;
     if (this.world) this.world.setAtmosphere(n);
     if (this.audio) {
       this.audio.setCortegeUnity(keep.cortege);
@@ -199,8 +203,9 @@ export class Simulation {
     while (this.allies.length < 34) this.allies.push({ id: this.allies.length, offA: 0, offR: 4 });
     for (let i = 0; i < this.allies.length; i++) {
       const a = this.allies[i];
-      a.offA = (i / nAllies) * Math.PI * 2 + (i % 2) * 0.35;
-      a.offR = 2.1 + (i % 4) * 1.0;
+      const jitter = Math.sin(i * 12.9898 + this.levelNum * 4.1) * 0.48;
+      a.offA = (i / nAllies) * Math.PI * 2 + jitter;
+      a.offR = 1.85 + ((i * 5) % 9) * 0.52 + ((i * 3) % 4) * 0.22;
       a.active = i < nAllies; a.removed = i >= nAllies;
       a.speed = 0; a.throwCd = 3 + (i % 5); a.anim = 'idle';
       const ax = this.player.x + Math.cos(a.offA) * a.offR;
@@ -278,7 +283,7 @@ export class Simulation {
     p.knockVx *= Math.max(0, 1 - dt * 7); p.knockVz *= Math.max(0, 1 - dt * 7);
 
     // Collision avec les barricades amies ou ennemies ? Sacha passe entre ses propres barricades, pas à travers.
-    const m = this.nav.moveSlide(p.x, p.z, vx * dt, vz * dt, false);
+    const m = this.world && this.world.moveActor ? this.world.moveActor(p.x, p.z, vx * dt, vz * dt, 0.33) : this.nav.moveSlide(p.x, p.z, vx * dt, vz * dt, false);
     p.x = m.x; p.z = m.z;
     p.speed = Math.hypot(p.x - (p._lx ?? p.x), p.z - (p._lz ?? p.z)) / Math.max(1e-5, dt);
     p._lx = p.x; p._lz = p.z;
@@ -342,6 +347,7 @@ export class Simulation {
 
   interact() {
     if (this.paused || this.ended) return false;
+    if (this.director && this.director.tryInteract()) return true;
     const p = this.player, st = this.state;
     // 1. Aider un blessé à proximité
     let bw = null, bd = 3.6;
@@ -681,17 +687,19 @@ export class Simulation {
     this._updateProjectiles(dt);
     this._updateAllies(dt);
     this._updateCRS(dt);
+    this._separateCrowd(dt);
 
     const op = this.objectivePoint;
     const distObj = Math.hypot(p.x - op.x, p.z - op.z);
     const inZone = distObj <= op.radius;
-    // Progression d'objectif : avancement régulier sur la durée nominale de l'étape (sans blocage possible)
+    // Progression d'objectif : cadence nominale d'etape (incidents : enjeux sur Cortège, Solidarité et vie du joueur)
     const phaseTarget = this.phaseDurations[this.phaseIdx] || 60;
     this.phaseProgress = clamp(this.phaseProgress + dt / phaseTarget, 0, 1);
     if (inZone && st.cortege > 15) st.cortege = clamp(st.cortege + 0.06 * dt, 0, 100);
 
     // Événements périodiques (chants, gaz, LBD, blessés, réapprovisionnement, choix)
     this._timersAndEvents(dt, inZone);
+    if (this.director) this.director.update(dt);
 
     // Réponse = 0 running gag tragique
     if (this.respawnJokeTimer !== undefined) {
@@ -938,9 +946,10 @@ export class Simulation {
         // Formation de cortège orientée vers l'objectif autour de Sacha
         const baseX = follows ? this.player.x : (this.player.x * 0.45 + this.crowdCenter.x * 0.55);
         const baseZ = follows ? this.player.z : (this.player.z * 0.45 + this.crowdCenter.z * 0.55);
-        const relAng = a.offA + (follows ? this.time * 0.03 : 0);
-        tx = baseX + Math.cos(relAng) * a.offR;
-        tz = baseZ + Math.sin(relAng) * a.offR;
+        const relAng = a.offA;
+        const ox = Math.cos(relAng) * a.offR, oz = Math.sin(relAng) * a.offR;
+        tx = baseX + ox + (follows ? this.objectivePoint.x - baseX : 0) * 0.07;
+        tz = baseZ + oz + (follows ? this.objectivePoint.z - baseZ : 0) * 0.07;
         maxSpd = follows ? 4.4 : 3.0;
       }
 
@@ -968,7 +977,7 @@ export class Simulation {
       if (dist > 1.4) {
         const spd = Math.min(maxSpd, dist * 1.8);
         dx = dx / dist * spd; dz = dz / dist * spd;
-        const mv = this.nav.moveSlide(a.x, a.z, dx * dt, dz * dt, false);
+        const mv = this.world && this.world.moveActor ? this.world.moveActor(a.x, a.z, dx * dt, dz * dt, 0.3) : this.nav.moveSlide(a.x, a.z, dx * dt, dz * dt, false);
         a.x = mv.x; a.z = mv.z;
         a.speed = spd;
         a.yaw = Math.atan2(dx, dz);
@@ -1007,6 +1016,63 @@ export class Simulation {
       if (w.rescued) continue;
       w.age += dt;
       if (w.age > 32) { st.solidarite = clamp(st.solidarite - 0.22 * dt, 0, 100); }
+    }
+  }
+
+  _separateCrowd(dt) {
+    const p = this.player;
+    const fixWall = (ent) => {
+      if (this.world && this.world.resolveActor && Math.hypot(ent.x - p.x, ent.z - p.z) < 28) {
+        const r = this.world.resolveActor(ent.x, ent.z, 0.3, this.nav.groundY(ent.x, ent.z));
+        ent.x = r.x; ent.z = r.z;
+      }
+    };
+    // 1) Les alliés ne se superposent pas et laissent passer Sacha (les amis ne bloquent pas le joueur)
+    const al = this.allies.filter(a => !a.removed);
+    for (let i = 0; i < al.length; i++) {
+      const a = al[i];
+      if (Math.hypot(a.x - p.x, a.z - p.z) > 32) continue;
+      for (let j = i + 1; j < al.length; j++) {
+        const b = al[j];
+        const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+        const minD = 0.64;
+        if (d2 < minD * minD && d2 > 1e-8) {
+          const d = Math.sqrt(d2), push = (minD - d) * 0.5;
+          a.x -= (dx / d) * push; a.z -= (dz / d) * push;
+          b.x += (dx / d) * push; b.z += (dz / d) * push;
+          fixWall(a); fixWall(b);
+        }
+      }
+      const pdx = a.x - p.x, pdz = a.z - p.z, pd = Math.hypot(pdx, pdz);
+      if (pd < 1.05 && pd > 0.01) {
+        a.x = p.x + (pdx / pd) * 1.05; a.z = p.z + (pdz / pd) * 1.05; fixWall(a);
+      }
+    }
+    // 2) CRS : séparés entre eux, séparés du joueur (sauf pendant une esquive) et des alliés proches
+    const ac = this.crs.filter(c => c.active && c.state !== 'down');
+    for (let i = 0; i < ac.length; i++) {
+      const c = ac[i];
+      if (Math.hypot(c.x - p.x, c.z - p.z) > 35) continue;
+      for (let j = i + 1; j < ac.length; j++) {
+        const o = ac[j], dx = o.x - c.x, dz = o.z - c.z, d2 = dx * dx + dz * dz;
+        if (d2 < 0.72 * 0.72 && d2 > 1e-8) {
+          const d = Math.sqrt(d2), push = (0.72 - d) * 0.5;
+          c.x -= (dx / d) * push; c.z -= (dz / d) * push;
+          o.x += (dx / d) * push; o.z += (dz / d) * push;
+        }
+      }
+      if (!p.dodging) {
+        const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz);
+        if (d < 0.82 && d > 0.01) { c.x = p.x + (dx / d) * 0.82; c.z = p.z + (dz / d) * 0.82; fixWall(c); }
+      }
+      for (const a of al) {
+        const dx = c.x - a.x, dz = c.z - a.z, d2 = dx * dx + dz * dz;
+        if (d2 < 0.72 * 0.72 && d2 > 1e-8 && Math.abs(dx) + Math.abs(dz) < 4) {
+          const d = Math.sqrt(d2), push = (0.72 - d) * 0.5;
+          c.x += (dx / d) * push; c.z += (dz / d) * push;
+          a.x -= (dx / d) * push; a.z -= (dz / d) * push;
+        }
+      }
     }
   }
 
@@ -1151,7 +1217,7 @@ export class Simulation {
       const ddx = targetX - c.x, ddz = targetZ - c.z, dist = Math.hypot(ddx, ddz);
       if (dist > 1.2 && spd > 0) {
         const s = Math.min(spd, dist * 2.5);
-        const mv = this.nav.moveSlide(c.x, c.z, (ddx / dist) * s * dt, (ddz / dist) * s * dt, false);
+        const mv = this.world && this.world.moveActor ? this.world.moveActor(c.x, c.z, (ddx / dist) * s * dt, (ddz / dist) * s * dt, 0.33) : this.nav.moveSlide(c.x, c.z, (ddx / dist) * s * dt, (ddz / dist) * s * dt, false);
         // Séparation simple entre CRS pour éviter l'empilement
         c.x = mv.x; c.z = mv.z;
         c.speed = s;
