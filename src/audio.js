@@ -336,6 +336,12 @@ export class AudioManager {
   _showSubtitle(speakerLabel, text) {
     clearTimeout(this._subHideTimer);
     if (!this.subtitleEl) return;
+    // Plus de bulles de texte narratif : jamais hors d'une conversation A->B en plein jeu.
+    const hudVisible = (() => { const h = document.getElementById('hud'); return h && !h.classList.contains('hidden'); })();
+    if (!this.convActive || !hudVisible) {
+      this.subtitleEl.classList.add('hidden');
+      return;
+    }
     this.subtitleEl.classList.remove('hidden');
     this.subtitleEl.classList.remove('queued');
     this.speakerEl.textContent = speakerLabel || '';

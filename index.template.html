@@ -9,6 +9,8 @@
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
+  <canvas id="hp-bars-canvas"></canvas>
+  <button id="btn-hud-pause" class="hud-pause-btn hidden" aria-label="Pause">❚❚</button>
 
   <!-- Vignette du masque à gaz (FOV -30 % + cadre optique sobre) -->
   <div id="gas-mask-overlay" class="hidden"></div>
@@ -30,7 +32,7 @@
         <span class="bar-icon">✚</span>
         <div class="bar-wrap"><div class="bar-label"><span>Santé</span><span id="val-sante">100</span></div><div class="bar-track thin"><div id="bar-sante" class="bar-fill sante-fill" style="width:100%"></div></div></div>
       </div>
-      <div class="bar-row small-bar" title="Souffle">
+      <div class="bar-row small-bar" id="row-souffle" title="Souffle">
         <span class="bar-icon">◎</span>
         <div class="bar-wrap"><div class="bar-label"><span>Souffle</span><span id="val-souffle">100</span></div><div class="bar-track thin"><div id="bar-souffle" class="bar-fill souffle-fill" style="width:100%"></div></div></div>
       </div>

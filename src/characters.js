@@ -455,8 +455,15 @@ export class CharacterSystem {
       slot.holder.visible = true;
       slot.holder.position.set(a.x, sim.groundY(a.x, a.z), a.z);
       slot.holder.rotation.y = a.yaw;
+      if (a.state === 'down' || a.hp <= 0) {
+        // Manifestant à 0 PV : au sol, hors de combat
+        slot.holder.position.y = sim.groundY(a.x, a.z) - 0.45;
+        slot.holder.rotation.x = -0.72;
+      } else {
+        slot.holder.rotation.x = 0;
+      }
       const dpA = sim.dialoguePose && sim.dialoguePose.allies && sim.dialoguePose.allies[i];
-      let baseAnim = a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 0.5 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle');
+      let baseAnim = (a.state === 'down') ? 'idle' : (a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 0.5 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle'));
       if (dpA && dpA.until > time && a.speed < 0.65 && a.state !== 'down') {
         slot.holder.rotation.y = dpA.yaw;
         baseAnim = dpA.anim || 'listen';

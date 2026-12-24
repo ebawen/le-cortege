@@ -96,10 +96,10 @@ export class Simulation {
   _initPools() {
     this.allies = Array.from({ length: 34 }, (_, i) => ({
       id: i, x: 0, z: 0, yaw: 0, speed: 0, anim: 'idle', removed: false, state: 'follow',
-      offA: (i * 2.39996) % (Math.PI * 2), offR: 2.2 + (i % 4) * 1.05, helpTarget: -1, throwCd: 2 + (i % 7),
+      offA: (i * 2.39996) % (Math.PI * 2), offR: 2.2 + (i % 4) * 1.05, helpTarget: -1, throwCd: 2 + (i % 7), hp: 100, maxHp: 100, lastHitAt: -99,
     }));
     this.crs = Array.from({ length: 28 }, (_, i) => ({
-      id: i, active: i < 12, x: 0, z: 0, yaw: 0, speed: 0, state: 'defensive', hp: 100, downTimer: 0, captain: i === 0, batonCd: 1,
+      id: i, active: i < 12, x: 0, z: 0, yaw: 0, speed: 0, state: 'defensive', hp: 100, maxHp: 100, lastHitAt: -99, downTimer: 0, captain: i === 0, batonCd: 1,
     }));
     this.wounded = [];
     this.gasZones = [];
@@ -213,6 +213,7 @@ export class Simulation {
       const ok = this.nav.isWalkable(ax, az, false) ? { x: ax, z: az } : { x: this.player.x, z: this.player.z };
       a.x = ok.x; a.z = ok.z; a.yaw = this.player.yaw;
       a.state = 'follow';
+      a.hp = 100; a.maxHp = 100; a.lastHitAt = -99; a.downTimer = 0; a.kx = 0; a.kz = 0;
     }
     const cx = this.player.x, cz = this.player.z;
     this.crowdCenter = { x: cx, z: cz };
@@ -222,7 +223,7 @@ export class Simulation {
     for (let i = 0; i < this.crs.length; i++) {
       const c = this.crs[i];
       c.active = i < nActive;
-      c.hp = 100; c.state = 'defensive'; c.downTimer = 0; c.speed = 0; c.batonCd = 1;
+      c.hp = 100; c.maxHp = 100; c.lastHitAt = -99; c.reforming = false; c.state = 'defensive'; c.downTimer = 0; c.speed = 0; c.batonCd = 1;
       c.captain = (i === 0);
       const cols = Math.max(4, Math.floor(Math.sqrt(nActive) * 2));
       const col = i % cols, row = Math.floor(i / cols);
@@ -357,6 +358,16 @@ export class Simulation {
       if (d < bd) { bd = d; bw = w; }
     }
     if (bw) { this._rescueWounded(bw, true); return true; }
+
+    // 1b. Relever un manifestant tombé à 0 PV à proximité
+    for (const a of this.allies) {
+      if (a.removed || a.hp === undefined || a.hp > 0) continue;
+      if (Math.hypot(a.x - p.x, a.z - p.z) < 3.4) {
+        a.hp = 45; a.state = 'follow'; a.downTimer = 0; a.lastHitAt = this.time;
+        this.audio && this.audio.sfx('foule', 0.4);
+        return true;
+      }
+    }
 
     // 2. Ramasser sérum / masque au sol
     for (const pk of this.pickups) {
@@ -772,8 +783,17 @@ export class Simulation {
           if (distP < 42 && this.player.invuln <= 0 && Math.random() < 0.6) {
             const dmg = st.violence > 80 ? 16 : 8;
             st.sante = clamp(st.sante - dmg, 0, 100); this._lastDamageAt = this.time;
-          } else if (this.allies.length && Math.random() < 0.5) {
-            this.spawnWoundedNear(shooter.x, shooter.z);
+          } else {
+            let bestAlly = null, bdA = 38;
+            for (const a of this.allies) {
+              if (a.removed || a.hp <= 0) continue;
+              const da = Math.hypot(a.x - shooter.x, a.z - shooter.z);
+              if (da < bdA) { bdA = da; bestAlly = a; }
+            }
+            if (bestAlly) {
+              this._damageAlly(bestAlly, st.violence > 80 ? 36 : 26, shooter.x, shooter.z);
+              if (bestAlly.hp <= 0 || Math.random() < 0.3) this.spawnWoundedNear(bestAlly.x, bestAlly.z);
+            }
           }
         }
       }
@@ -908,6 +928,19 @@ export class Simulation {
     for (let i = 0; i < this.allies.length; i++) {
       const a = this.allies[i];
       if (a.removed) continue;
+      if (a.hp === undefined) a.hp = 100;
+      if (a.kx || a.kz) {
+        const mvK = this.nav.moveSlide(a.x, a.z, (a.kx || 0) * dt, (a.kz || 0) * dt, false);
+        a.x = mvK.x; a.z = mvK.z;
+        const damp = Math.max(0, 1 - dt * 9);
+        a.kx = (a.kx || 0) * damp; a.kz = (a.kz || 0) * damp;
+        if (Math.hypot(a.kx, a.kz) < 0.1) { a.kx = 0; a.kz = 0; }
+      }
+      if (a.hp <= 0) {
+        // À 0 PV, un manifestant est hors de combat : ne marche plus, ne lance rien
+        a.hp = 0; a.state = 'down'; a.speed = 0; a.anim = 'idle';
+        continue;
+      }
       let tx, tz, maxSpd = 10;
 
       // Trouver blessé non secouru à secourir si Solidarité > 70
@@ -1003,7 +1036,7 @@ export class Simulation {
       if (a.removed) continue;
       nearN++;
       for (const z of this.gasZones) {
-        if (Math.hypot(a.x - z.x, a.z - z.z) < z.r * 0.85) { gasHitRatio++; break; }
+        if (a.hp > 0 && Math.hypot(a.x - z.x, a.z - z.z) < z.r * 0.85) { gasHitRatio++; a.hp = Math.max(0, a.hp - 6.5 * dt); a.lastHitAt = this.time; break; }
       }
       for (const f of this.fires) {
         if (Math.hypot(a.x - f.x, a.z - f.z) < f.r) { st.solidarite = Math.max(0, st.solidarite - dt * 0.5); }
@@ -1128,8 +1161,8 @@ export class Simulation {
     for (const c of active) {
       c.batonCd = Math.max(0, c.batonCd - dt);
       if (c.state === 'down') {
-        c.downTimer -= dt; c.speed = 0;
-        if (c.downTimer <= 0) { c.state = 'repli'; c.hp = 45; c.downTimer = 6; c.reforming = true; }
+        // À 0 PV le CRS est totalement hors de combat (plus de repli/relèvement automatique ni attaque)
+        c.speed = 0; c.hp = 0; c.batonCd = 999; c.reforming = false;
         continue;
       }
       if (c.reforming) {
@@ -1148,7 +1181,7 @@ export class Simulation {
         if (!aimSacha) {
           let best = null, bd = 999;
           for (const a of this.allies) {
-            if (a.removed) continue;
+            if (a.removed || a.hp <= 0) continue;
             const d = Math.hypot(a.x - c.x, a.z - c.z);
             if (d < bd) { bd = d; best = a; }
           }
@@ -1185,10 +1218,12 @@ export class Simulation {
                   this.player.knockVx += kx * 5.0; this.player.knockVz += kz * 5.0;
                 }
               } else {
-                // CRS frappe un manifestant : risque de blessure et baisse de Cortège
-                st.cortege = clamp(st.cortege - 0.9, 0, 100);
-                st.solidarite = clamp(st.solidarite - 0.5, 0, 100);
-                if (Math.random() < 0.22) this.spawnWoundedNear(tgt.x, tgt.z);
+                // CRS frappe un manifestant : chaque attaque enlève de la vie
+                const admg = st.violence > 80 ? 30 : 20;
+                this._damageAlly(tgt, admg, c.x, c.z);
+                st.cortege = clamp(st.cortege - 0.7, 0, 100);
+                st.solidarite = clamp(st.solidarite - 0.35, 0, 100);
+                if (tgt.hp <= 0 || Math.random() < 0.14) this.spawnWoundedNear(tgt.x, tgt.z);
               }
             }
           }
@@ -1257,14 +1292,32 @@ export class Simulation {
   }
 
   _downCRS(c) {
-    if (c.state === 'down') return;
-    c.state = 'down'; c.hp = 0; c.downTimer = 17; c.speed = 0;
+    if (c.state === 'down' || c.hp <= 0) {
+      c.state = 'down'; c.hp = 0; c.speed = 0; return;
+    }
+    c.state = 'down'; c.hp = 0; c.downTimer = 9999; c.speed = 0; c.reforming = false; c.batonCd = 999;
+  }
+
+  _damageAlly(a, dmg, srcX, srcZ) {
+    if (!a || a.removed || a.hp <= 0) return;
+    a.hp = Math.max(0, a.hp - dmg);
+    a.lastHitAt = this.time;
+    if (srcX !== undefined && srcZ !== undefined) {
+      const dx = a.x - srcX, dz = a.z - srcZ, dd = Math.hypot(dx, dz) || 1;
+      a.kx = (a.kx || 0) + (dx / dd) * 4.2; a.kz = (a.kz || 0) + (dz / dd) * 4.2;
+    }
+    if (a.hp <= 0) { a.hp = 0; a.state = 'down'; a.speed = 0; a.anim = 'idle'; }
   }
 
   _reinforceCRS() {
-    // Rappelle un CRS au sol ou en repli vers la ligne (renforts)
-    const cand = this.crs.find(c => c.active && (c.state === 'down' || c.reforming));
-    if (cand) { cand.state = 'defensive'; cand.reforming = false; cand.hp = 85; cand.x = this.objectivePoint.x; cand.z = this.objectivePoint.z + 35; }
+    // Les renforts n'arrivent qu'en faisant avancer un réserviste inactif (jamais en relevant un CRS à 0 PV)
+    const cand = this.crs.find(c => !c.active);
+    if (cand) {
+      cand.active = true; cand.state = 'defensive'; cand.reforming = false;
+      cand.hp = 100; cand.maxHp = 100; cand.batonCd = 1.5;
+      cand.x = this.objectivePoint.x; cand.z = this.objectivePoint.z + 35;
+      cand.speed = 0;
+    }
   }
 
   _updateProjectiles(dt) {

@@ -310,3 +310,75 @@ body.touch-mode .incident-bar-track { margin-top: 4px; height: 3px; }
 @media (orientation: portrait) {
   body.touch-mode .incident-box { top: 262px; left: 8px; width: 182px; }
 }
+
+/* ==========================================================================
+   REFONTE HUD MINIMALISTE (anti-surcharge) — écran dégagé pendant le jeu
+   ========================================================================== */
+#hp-bars-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+
+.hud-pause-btn { position: fixed; top: 12px; right: 12px; z-index: 25; width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16); background: rgba(12,14,18,0.45); color: rgba(255,255,255,0.78); font-size: 11px; cursor: pointer; opacity: 0.7; transition: opacity 0.15s, background-color 0.15s; }
+.hud-pause-btn:hover { opacity: 1; background: rgba(12,14,18,0.78); }
+
+/* Haut gauche : 3 micro-barres sans libellés ni chiffres (+ souffle seulement en gaz/essoufflement) */
+.hud-top-left { top: 12px !important; left: 12px !important; width: 132px !important; background: rgba(10,12,16,0.36) !important; padding: 7px 9px !important; border: none !important; border-radius: 7px !important; backdrop-filter: none !important; }
+.hud-top-left .bar-row { gap: 7px !important; margin-bottom: 6px !important; }
+.hud-top-left .bar-row:last-of-type { margin-bottom: 0 !important; }
+.hud-top-left .bar-icon { width: 16px !important; font-size: 13px !important; }
+.hud-top-left .bar-label { display: none !important; }
+.hud-top-left .bar-track, .hud-top-left .bar-track.thin { height: 5px !important; background: rgba(255,255,255,0.14) !important; border: none !important; border-radius: 3px !important; }
+.hud-top-left .bar-fill { box-shadow: none !important; }
+.hud-top-left .status-pills { margin-top: 6px !important; gap: 4px !important; }
+.hud-top-left .pill { font-size: 9.5px !important; padding: 1px 5px !important; background: rgba(255,255,255,0.10) !important; border-color: rgba(255,255,255,0.12) !important; }
+.wind-pill { display: none !important; }
+
+/* Haut droite : le grand panneau Solidarité/Réponse/niveau disparaît (Solidarité reste dans Tab) */
+.hud-top-right { display: none !important; }
+
+/* Marqueur d'objectif : petit losange discret, sans texte de distance */
+.compass-marker { opacity: 0.72; }
+.compass-marker .diamond { width: 8px !important; height: 8px !important; border-width: 1px !important; box-shadow: 0 0 4px rgba(245,229,77,0.45) !important; }
+#compass-dist { display: none !important; }
+#crosshair { opacity: 0.62; }
+
+/* Inventaire compact : 4 slots projectiles réduits, mini-outils iconographiques sans texte */
+.inv-box { bottom: 12px !important; left: 12px !important; background: rgba(10,12,16,0.38) !important; border: none !important; padding: 5px 6px !important; border-radius: 8px !important; }
+.inv-items { gap: 5px !important; }
+.inv-items + .inv-items { margin-top: 4px !important; }
+.inv-slot { width: 38px !important; height: 36px !important; border-width: 1.5px !important; border-radius: 6px !important; background: rgba(255,255,255,0.06) !important; }
+.inv-slot.selected { border-color: rgba(230,255,0,0.8) !important; box-shadow: none !important; background: rgba(230,255,0,0.12) !important; }
+.inv-ico { font-size: 15px !important; line-height: 1.05; }
+.inv-n { font-size: 10px !important; line-height: 1.05; }
+.inv-k { font-size: 8px !important; top: 0px !important; left: 3px !important; opacity: 0.7; }
+.inv-mini { height: 24px !important; padding: 0 5px !important; font-size: 12px !important; background: rgba(255,255,255,0.06) !important; border-color: rgba(255,255,255,0.12) !important; border-radius: 5px !important; }
+.inv-mini span { font-size: 10px !important; font-variant-numeric: tabular-nums; }
+#btn-mask span { display: none !important; }
+
+/* Objectif : une ligne discrète en bas à droite au lieu d'une grande carte */
+.obj-box { bottom: 12px !important; right: 12px !important; width: auto !important; max-width: 235px !important; background: rgba(10,12,16,0.32) !important; border: none !important; padding: 6px 9px !important; border-radius: 7px !important; }
+.obj-head { font-size: 10px !important; margin-bottom: 2px !important; color: rgba(200,216,235,0.85) !important; }
+#obj-title { display: none !important; }
+.obj-head { justify-content: flex-end !important; }
+.obj-text { font-size: 11px !important; font-weight: 500 !important; max-width: 215px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(245,243,236,0.86); text-shadow: 0 1px 2px rgba(0,0,0,0.9); line-height: 1.25 !important; }
+.obj-bar-track { height: 3px !important; margin-top: 4px !important; background: rgba(255,255,255,0.12) !important; }
+
+/* Bandeau d'incident épuré (pas de pavé de texte howTo ni de tag verbeux) */
+.incident-box { top: 110px !important; left: 12px !important; width: 186px !important; background: rgba(16,13,10,0.56) !important; border: 1px solid rgba(255,178,46,0.28) !important; border-left: 3px solid #ffb52e !important; padding: 6px 8px !important; border-radius: 7px !important; box-shadow: none !important; }
+#incident-tag { display: none !important; }
+.incident-top { justify-content: flex-end !important; }
+.incident-time { font-size: 11px !important; font-variant-numeric: tabular-nums; }
+.incident-title { font-size: 12px !important; margin-top: 0 !important; line-height: 1.2 !important; }
+.incident-how { display: none !important; }
+.incident-bar-track { margin-top: 4px !important; height: 3px !important; }
+
+/* Sous-titres : plus aucune bulle sombre — simple ligne discrète sans fond réservée aux dialogues parlés en jeu */
+.subtitle-box { position: fixed !important; left: 50% !important; bottom: 10px !important; transform: translateX(-50%) !important; width: max-content; max-width: min(500px, 50vw) !important; background: none !important; border: none !important; border-radius: 0 !important; padding: 0 6px !important; box-shadow: none !important; backdrop-filter: none !important; text-align: center !important; z-index: 40; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subtitle-speaker { display: inline !important; font-size: 12px !important; font-weight: 700 !important; text-transform: none !important; letter-spacing: 0 !important; color: #e6ff00 !important; margin: 0 5px 0 0 !important; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,0.95) !important; }
+.subtitle-text { display: inline !important; font-size: 12.5px !important; font-weight: 500 !important; color: rgba(255,255,255,0.92) !important; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,0.95) !important; line-height: 1.3 !important; }
+
+body.touch-mode .hud-top-left { top: 6px !important; left: 6px !important; width: 106px !important; padding: 5px 6px !important; }
+body.touch-mode .inv-box { left: 50% !important; bottom: 8px !important; transform: translateX(-50%) !important; padding: 4px 5px !important; }
+body.touch-mode .inv-slot { width: 34px !important; height: 32px !important; }
+body.touch-mode .obj-box { top: auto !important; bottom: 56px !important; left: auto !important; right: 8px !important; transform: none !important; max-width: 180px !important; }
+body.touch-mode .incident-box { top: 86px !important; left: 6px !important; width: 152px !important; }
+body.touch-mode .subtitle-box { bottom: 92px !important; max-width: 56vw !important; }
+body.touch-mode .subtitle-speaker, body.touch-mode .subtitle-text { font-size: 11px !important; }

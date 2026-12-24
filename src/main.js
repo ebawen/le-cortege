@@ -72,6 +72,7 @@ class GameApp {
       onBackOptions: (prev) => this.closeOptions(prev),
       onBackCredits: () => { this.mode = 'title'; this.ui.show('title'); this._titleVoiceIfNeeded(); },
       onResume: () => this.resumeGame(),
+      onPause: () => this.pauseGame(),
       onQuit: () => this.quitToTitle(),
       onCheckpoint: () => this.resumeCheckpoint(),
       onReplay: () => this.startNewGame(),
@@ -115,25 +116,18 @@ class GameApp {
 
     this._wireInputs();
     setupTouchControls(this);
-    this.audio.onSubtitle = (text) => {
-      // Sur les écrans de transition/fin, le sous-titre reste lisible en bas aussi
-      if (this.mode === 'transition') this.ui.setTransitionBody(text);
-    };
+    this.audio.onSubtitle = () => {};
+    // Plus de texte narratif par-dessus l'écran de transition : seul le texte du niveau reste affiché.
 
     this.ready = true;
     window.__CORTEGE = this._exposeAPI();
     this.ui.show('title');
     this.mode = 'title';
-    // Voix off de titre dès le premier clic sur l'écran titre (autoplay policy)
-    this.ui.el('screen-title').addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#btn-play')) this._titleVoiceIfNeeded(); });
-
     this._loop();
   }
 
   _titleVoiceIfNeeded() {
-    if (this._titleVoicePlayed) return;
-    this._titleVoicePlayed = true;
-    this.audio.speak('narr_titre');
+    // Menu principal volontairement silencieux en narration (aucune bulle ni voix off par-dessus les boutons).
   }
 
   _placeForTitleBackdrop() {
@@ -568,6 +562,7 @@ class GameApp {
 
   renderFrame() {
     this.renderer.render(this.scene, this.camera);
+    if (this.ui) this.ui.drawOverheadBars(this.sim, this.camera);
   }
 
   _exposeAPI() {
