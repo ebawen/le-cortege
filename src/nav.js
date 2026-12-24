@@ -4,6 +4,7 @@ export class Nav {
   constructor(json, buf) {
     this.data = json;
     this.closedSegments = [];
+    this.bridgeDeck = null;
     this.cols = json.grid.cols;
     this.rows = json.grid.rows;
     this.cell = json.grid.cell;
@@ -29,7 +30,39 @@ export class Nav {
     return [r, c];
   }
 
+  setBridgeDeck(d) { this.bridgeDeck = d; }
+
+  _bridgeCoords(x, z) {
+    const b = this.bridgeDeck;
+    if (!b) return null;
+    const dx = b.bx - b.ax, dz = b.bz - b.az, L = Math.hypot(dx, dz) || 1;
+    const ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+    const s = (x - b.ax) * ux + (z - b.az) * uz;
+    const off = (x - b.ax) * nx + (z - b.az) * nz;
+    return { s, off, L, ux, uz };
+  }
+
   groundY(x, z) {
+    const g = this._terrainGroundY(x, z);
+    const b = this.bridgeDeck;
+    if (!b) return g;
+    const c = this._bridgeCoords(x, z);
+    const hw = b.halfW || 3.5;
+    if (Math.abs(c.off) <= hw && c.s >= -14 && c.s <= c.L + 14) {
+      if (c.s < 0) {
+        const gy0 = this._terrainGroundY(b.ax - c.ux * 14, b.az - c.uz * 14);
+        return gy0 + (b.y - gy0) * ((c.s + 14) / 14);
+      }
+      if (c.s > c.L) {
+        const gy1 = this._terrainGroundY(b.bx + c.ux * 14, b.bz + c.uz * 14);
+        return b.y + (gy1 - b.y) * ((c.s - c.L) / 14);
+      }
+      return Math.max(g, b.y);
+    }
+    return g;
+  }
+
+  _terrainGroundY(x, z) {
     const fx = clamp((x - this.x0) / this.cell, 0, this.cols - 1.001);
     const fz = clamp((z - this.z0) / this.cell, 0, this.rows - 1.001);
     const c0 = Math.floor(fx), r0 = Math.floor(fz);
@@ -63,6 +96,11 @@ export class Nav {
 
   isWalkable(x, z, checkCordon = true) {
     if (x < -895 || x > 895 || z < -1205 || z > 1205) return false;
+    const bc = this._bridgeCoords(x, z);
+    if (bc && bc.s >= -2 && bc.s <= bc.L + 2 && Math.abs(bc.off) <= ((this.bridgeDeck.halfW || 3.5) - 0.3)) {
+      if (checkCordon && this.blockedByCordon(x, z)) return false;
+      return true;
+    }
     const [r, c] = this.rcOf(x, z);
     if (!this.w[r * this.cols + c]) return false;
     if (checkCordon && this.blockedByCordon(x, z)) return false;

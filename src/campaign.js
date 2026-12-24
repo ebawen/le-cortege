@@ -109,7 +109,7 @@ export function setupStage(sim) {
     sim.phaseProgress = 0;
   } else {
     const sp = sim._safePoint(ph[0], ph[1]);
-    sim.objectivePoint = { x: sp.x, z: sp.z, radius: 18 };
+    sim.objectivePoint = { x: sp.x, z: sp.z, radius: sim.levelNum === 3 ? 10 : 12 };
     // Former un barrage CRS lisible autour du point JAUNE (qu'on verra céder sous notre poussée)
     const needActive = 14;
     const crsAll = sim.crs;
@@ -233,36 +233,20 @@ export function tickStage(sim, dt) {
     return;
   }
 
-  // kind === 'march' : mener la manif dans le JAUNE AVEC sa foule (plus d'attente passive seul dans un rond)
-  const holdSec = 20;
+  // kind === 'march' : conquérir le rond JAUNE TENU par les CRS — la barre est bloquée tant que le cordon est dedans
+  const holdSec = 10;
+  const rad = op.radius || 12;
   const nearCrowd = sim.allies.filter(a => !a.removed && a.hp > 0 && Math.hypot(a.x - p.x, a.z - p.z) < 24).length;
-  if (inZone && nearCrowd >= 4 && st.cortege > 15) {
+  const crsInZone = sim.crs.filter(c => c.active && c.state !== 'down' && c.hp > 0 && (c.pushedUntil || 0) <= sim.time && Math.hypot(c.x - op.x, c.z - op.z) < rad).length;
+  if (inZone && nearCrowd >= 4 && st.cortege > 15 && crsInZone < 3) {
     sim.phaseProgress = clamp(sim.phaseProgress + dt / holdSec, 0, 1);
-    sim.stageHint = `Ta manif pousse (${nearCrowd}) · ${Math.ceil(holdSec * (1 - sim.phaseProgress))} s`;
-    sim._pushPulseT = (sim._pushPulseT || 0) - dt;
-    if (sim._pushPulseT <= 0) {
-      sim._pushPulseT = 0.45;
-      // Repousser un CRS présent dans/pres du cercle JAUNE, loin de la zone pour 12 s
-      const cands = sim.crs.filter(c => c.active && c.state !== 'down' && c.hp > 0 &&
-        Math.hypot(c.x - op.x, c.z - op.z) < (op.radius || 18) + 8);
-      if (cands.length && nearCrowd >= 6) {
-        cands.sort((a, b) => Math.hypot(a.x - op.x, a.z - op.z) - Math.hypot(b.x - op.x, b.z - op.z));
-        const c = cands[0];
-        // Direction de recul : depuis Sacha / le centre du cercle vers l'extérieur du cercle
-        let fx = c.x - p.x, fz = c.z - p.z, dd = Math.hypot(fx, fz);
-        if (dd < 0.5) { fx = c.x - op.x; fz = c.z - op.z; dd = Math.hypot(fx, fz) || 1; }
-        const tx = op.x + (fx / dd) * ((op.radius || 18) + 18);
-        const tz = op.z + (fz / dd) * ((op.radius || 18) + 18);
-        const rp = sim._safePoint(tx, tz);
-        c.pushedUntil = sim.time + 4;
-        c.pushRestX = rp.x; c.pushRestZ = rp.z; c.pushForT = c.pushedUntil;
-        c.x += (fx / dd) * 1.0; c.z += (fz / dd) * 1.0;
-        c.batonCd = Math.max(c.batonCd || 0, 2.5);
-        if (Math.random() < 0.35) sim.audio && sim.audio.sfx('matraque', 0.25);
-      }
-    }
+    sim.stageHint = crsInZone > 0
+      ? `Ta manif avance · ${crsInZone} CRS restants · ${Math.ceil(holdSec * (1 - sim.phaseProgress))} s`
+      : `Rond JAUNE libéré — tiens la place (${nearCrowd} camarades) · ${Math.ceil(holdSec * (1 - sim.phaseProgress))} s`;
   } else if (!inZone) {
     sim.stageHint = `Va dans le cercle JAUNE · ${Math.round(dObj)} m`;
+  } else if (crsInZone >= 3) {
+    sim.stageHint = `Cordon CRS dans le rond (${crsInZone}) : Agir (Écarter) ou CRI !`;
   } else if (nearCrowd < 4) {
     sim.stageHint = 'Amène 4 camarades dans le JAUNE !';
   } else {

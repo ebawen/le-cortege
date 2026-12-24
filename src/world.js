@@ -245,6 +245,7 @@ export class World {
     }
     this.cityRoot = root;
     this.scene.add(root);
+    this._initBridgeSurface();
 
     this._buildWindowsAndAwnings(facades);
     this._buildStreetProps();
@@ -1276,6 +1277,64 @@ export class World {
     this._updatePalmMigration(sim, dt);
   }
 
+  // Mesure la dalle reelle du groupe Ponts dans le GLB (raycast barycentrique 2D) et informe Nav pour poser les acteurs dessus
+  _initBridgeSurface() {
+    const scene = this.scene;
+    scene.updateMatrixWorld(true);
+    const tris = [];
+    const groupNames = [];
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      let par = o, isB = false, rootName = '';
+      while (par) { if (par.name && par.name.startsWith('Ponts')) { isB = true; rootName = par.name; } par = par.parent; }
+      if (!isB || !o.geometry || !o.geometry.attributes.position) return;
+      groupNames.push(rootName);
+      const pos = o.geometry.attributes.position, idx = o.geometry.index;
+      const n = idx ? idx.count : pos.count, el = o.matrixWorld.elements;
+      const vx = new Float64Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const vi = idx ? idx.getX(i) : i;
+        const x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
+        vx[i * 3] = el[0] * x + el[4] * y + el[8] * z + el[12];
+        vx[i * 3 + 1] = el[1] * x + el[5] * y + el[9] * z + el[13];
+        vx[i * 3 + 2] = el[2] * x + el[6] * y + el[10] * z + el[14];
+      }
+      for (let i = 0; i < n - 2; i += 3) {
+        tris.push(new Float64Array([vx[i * 3], vx[i * 3 + 1], vx[i * 3 + 2], vx[(i + 1) * 3], vx[(i + 1) * 3 + 1], vx[(i + 1) * 3 + 2], vx[(i + 2) * 3], vx[(i + 2) * 3 + 1], vx[(i + 2) * 3 + 2]]));
+      }
+    });
+    this._bridgeTris = tris;
+    this.deckAt = (x, z) => {
+      let best = null;
+      for (const t of tris) {
+        const x1 = t[0], z1 = t[2], x2 = t[3], z2 = t[5], x3 = t[6], z3 = t[8];
+        const den = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3);
+        if (Math.abs(den) < 1e-6) continue;
+        const w1 = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / den;
+        const w2 = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / den;
+        const w3 = 1 - w1 - w2;
+        if (w1 >= -0.001 && w2 >= -0.001 && w3 >= -0.001) {
+          const y = w1 * t[1] + w2 * t[4] + w3 * t[7];
+          if (best === null || y > best) best = y;
+        }
+      }
+      return best === null ? null : Math.round(best * 100) / 100;
+    };
+    const ax = -456, az = -515.9, bx = -405.4, bz = -481.1;
+    const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux;
+    const hs = [];
+    for (const f of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+      for (const off of [-1, 0, 1]) {
+        const d = this.deckAt(ax + (bx - ax) * f + nx * off, az + (bz - az) * f + nz * off);
+        if (d !== null) hs.push(d);
+      }
+    }
+    hs.sort((a, b) => a - b);
+    const deckY = hs.length ? hs[Math.floor(hs.length / 2)] : 23.72;
+    this.bridgeDeck = { ax, az, bx, bz, y: deckY, halfW: 3.5 };
+    this.nav.setBridgeDeck(this.bridgeDeck);
+  }
+
   // Palmiers Phoenix canariensis en pot terre cuite : Pont Battant (niveau 3) + déplacement progressif vers l'hôtel de ville
   _buildPalmTrees() {
     if (!this.kitScene) return;
@@ -1290,24 +1349,24 @@ export class World {
     const ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
     const cand = [];
     // Candidats symétriques de part et d'autre de l'axe du pont : offset cherché progressivement pour rester sur les bandes praticables
-    const stations = [-25, -16.5, -8, 0, 8, 16.5, 25];
+    const deckYRef = this.bridgeDeck ? this.bridgeDeck.y : 23.72;
+    const stations = [-21, -13, -5, 5, 13, 21];
     for (const s of stations) {
       for (const sign of [-1, 1]) {
-        let bestPt = null;
-        for (const off of [4.3, 3.7, 3.1, 4.9, 2.6]) {
-          const px = ax + dx * (0.5 + s / L) + nx * off * sign, pz = az + dz * (0.5 + s / L) + nz * off * sign;
-          if (this.nav.isWalkable(px, pz, false)) { bestPt = [px, pz]; break; }
+        for (const offBase of [2.8, 2.4, 2.2]) {
+          const px = ax + dx * (0.5 + s / L) + nx * offBase * sign, pz = az + dz * (0.5 + s / L) + nz * offBase * sign;
+          const dy = this.deckAt ? this.deckAt(px, pz) : null;
+          if (dy !== null && Math.abs(dy - deckYRef) < 1.0) { cand.push({ x: px, z: pz, y: dy }); break; }
         }
-        if (bestPt) cand.push(bestPt);
       }
     }
     const chosen = [];
-    for (const [px, pz] of cand) {
+    for (const c of cand) {
       if (chosen.length >= 14) break;
-      if (!this.nav.isWalkable(px, pz, false)) continue;
+      const [px, pz] = [c.x, c.z];
       if (chosen.some(([cx, cz]) => Math.hypot(cx - px, cz - pz) < 4.8)) continue;
       chosen.push([px, pz]);
-      this._palmBridge.push({ variant: this._palmBridge.length % variants.length, x: px, z: pz, y: this.nav.groundY(px, pz), yaw: Math.atan2(ux, uz) + (this._palmBridge.length * 1.7), active: true });
+      this._palmBridge.push({ variant: this._palmBridge.length % variants.length, x: px, z: pz, y: c.y, yaw: Math.atan2(ux, uz) + (this._palmBridge.length * 1.7), active: true });
     }
     // Hôtel de ville (-337.5, -17.5) : rangées de pots sur le parvis ouest et sud (praticables)
     this._palmHotel = [];
