@@ -153,10 +153,7 @@ export function setupTouchControls(app) {
     const inPlay = app.mode === 'play';
     tc.classList.toggle('hidden', !inPlay);
     const hint = el('rotate-hint');
-    if (hint) {
-      const portrait = window.innerHeight > window.innerWidth;
-      hint.classList.toggle('hidden', !(inPlay && portrait && !rotateDismissed));
-    }
+    if (hint) hint.classList.add('hidden');
   }
   sync();
   setInterval(sync, 120);

@@ -765,7 +765,7 @@ export class Simulation {
     this.gasSpawnTimer -= dt;
     if (this.gasSpawnTimer <= 0) {
       const interval = [30, 17, 24, 22, 20][this.levelNum - 1];
-      this.gasSpawnTimer = interval * (st.violence > 50 ? 0.75 : 1.1);
+      this.gasSpawnTimer = interval * (st.violence > 40 ? 0.55 : 0.78);
       const target = Math.random() < 0.55 ? { x: this.player.x + (Math.random() - 0.5) * 12, z: this.player.z + (Math.random() - 0.5) * 12 } : this.crowdCenter;
       this.spawnGasZone(target.x, target.z);
     }
@@ -773,9 +773,10 @@ export class Simulation {
     // LBD à haute Violence
     this.lbdTimer -= dt;
     if (this.lbdTimer <= 0) {
-      this.lbdTimer = st.violence > 45 ? 9 : 18;
-      if (st.violence > 40) {
-        const shooter = this.crs.find(c => c.active && c.state === 'defensive');
+      this.lbdTimer = st.violence > 35 ? 6.5 : 12;
+      if (st.violence > 22) {
+        const shooters = this.crs.filter(c => c.active && c.hp > 0 && (c.state === 'defensive' || c.state === 'charge'));
+        const shooter = shooters.length ? shooters[Math.floor(Math.random() * shooters.length)] : null;
         if (shooter) {
           const distP = Math.hypot(shooter.x - this.player.x, shooter.z - this.player.z);
           this.audio && this.audio.sfx('lbd', 0.8, distP * 0.4);
@@ -826,12 +827,12 @@ export class Simulation {
     // Ordres vocaux du Capitaine CRS (et phase d'alerte / Berthelot / Préfet)
     this.policeOrderCd -= dt;
     if (this.policeOrderCd <= 0) {
-      this.policeOrderCd = 32 + Math.random() * 10;
+      this.policeOrderCd = 18 + Math.random() * 8;
       const cap = this.crs[0];
-      if (cap && cap.active && cap.state !== 'down') {
+      if (cap && cap.active && cap.hp > 0 && cap.state !== 'down') {
         const roll = Math.random();
-        if (roll < 0.45 || st.violence > 35) {
-          this.orderChargeTimer = 12;
+        if (roll < 0.62 || st.violence > 28) {
+          this.orderChargeTimer = 11;
           this.audio && this.audio.speakCooldown('crs_04', 32);
         } else if (roll < 0.72) {
           this.audio && this.audio.speakCooldown('crs_08', 32);
@@ -1119,9 +1120,9 @@ export class Simulation {
     // Repli si Cortège > 80 ou blessés CRS > 30 %
     const crsDownRatio = active.length ? down / active.length : 0;
     if (this.policePhase !== 'repli') {
-      if (st.cortege > 80 || crsDownRatio > 0.30) {
+      if (st.cortege > 88 || crsDownRatio > 0.45) {
         this.policePhase = 'repli';
-        this.repliTimer = 11;
+        this.repliTimer = 6.5;
         this._crsRepliCheered = false;
         this.audio && this.audio.speakCooldown('crs_06', 32);
         this._later(2800, () => { if (!this.ended) this.audio && this.audio.speak('sacha_04'); });
@@ -1132,11 +1133,11 @@ export class Simulation {
           if (this.policePhase !== 'charge') this.audio && this.audio.speakCooldown('sacha_07', 25);
         }
         this.policePhase = 'charge'; this.massChargeActive = true; this.chargeTimer = Math.max(this.chargeTimer, 10);
-      } else if (st.violence > 60 || this.orderChargeTimer > 0) {
+      } else if (st.violence > 36 || this.orderChargeTimer > 0) {
         if (this.policePhase !== 'charge') {
           this.audio && this.audio.speakCooldown('sacha_07', 25);
         }
-        this.policePhase = 'charge'; this.massChargeActive = false; this.chargeTimer = Math.max(this.chargeTimer, 9);
+        this.policePhase = 'charge'; this.massChargeActive = false; this.chargeTimer = Math.max(this.chargeTimer, 11);
       } else if (this.policePhase === 'charge' && this.chargeTimer <= 0) {
         this.policePhase = 'defensive'; this.massChargeActive = false;
       }
@@ -1150,7 +1151,7 @@ export class Simulation {
     if (this.orderChargeTimer > 0) this.orderChargeTimer -= dt;
     if (this.policePhase === 'defensive') {
       // Retour progressif de la violence hors action
-      st.violence = Math.max(0, st.violence - 0.42 * dt);
+      st.violence = Math.max(0, st.violence - 0.25 * dt);
     }
 
     // Direction de repli / ligne CRS
@@ -1187,7 +1188,7 @@ export class Simulation {
           }
           if (best) tgt = best;
         }
-        targetX = tgt.x; targetZ = tgt.z; spd = 4.4;
+        targetX = tgt.x; targetZ = tgt.z; spd = 5.1;
 
         // Barricades bloquent la charge des CRS
         for (const b of this.barricades) {
@@ -1204,10 +1205,10 @@ export class Simulation {
 
         if (spd > 0) {
           const dd = Math.hypot(targetX - c.x, targetZ - c.z);
-          if (dd < 2.1) {
+          if (dd < 2.45) {
             spd = 0;
             if (c.batonCd <= 0) {
-              c.batonCd = 1.45;
+              c.batonCd = 1.12;
               this.audio && this.audio.sfx('matraque', 0.75, distP);
               if (tgt === this.player) {
                 if (this.player.invuln <= 0) {
@@ -1241,12 +1242,23 @@ export class Simulation {
         const lat = (col - (cols - 1) / 2) * 1.3;
         const dx = op.x - ccx, dz = op.z - ccz, dl = Math.hypot(dx, dz) || 1;
         const nx = dx / dl, nz = dz / dl;
-        const standOff = this.levelNum === 4 || this.levelNum === 5 ? 19 : 17;
-        const back = (distP < 6.5 && st.violence < 50) ? -6 : 0;
-        targetX = ccx + nx * (standOff + back + row * 1.3) + nz * lat;
-        targetZ = ccz + nz * (standOff + back + row * 1.3) - nx * lat;
-        if (!this.nav.isWalkable(targetX, targetZ, false)) { targetX = c.x; targetZ = c.z; }
-        spd = distP < 8 ? 2.4 : 2.0;
+        const standOff = this.levelNum === 4 || this.levelNum === 5 ? 9 : 10.5;
+        targetX = ccx + nx * (standOff + row * 1.3) + nz * lat;
+        targetZ = ccz + nz * (standOff + row * 1.3) - nx * lat;
+        // Intervention immédiate : un CRS au contact (joueur ou manifestant à moins de 7,5 m) sort des rangs et frappe
+        let meleeTarget = null, mdT = 7.5;
+        if (this.player.invuln <= 0 && distP < mdT) { meleeTarget = { x: this.player.x, z: this.player.z, isP: true }; mdT = distP; }
+        for (const a of this.allies) {
+          if (a.removed || a.hp <= 0) continue;
+          const da = Math.hypot(a.x - c.x, a.z - c.z);
+          if (da < mdT) { mdT = da; meleeTarget = { x: a.x, z: a.z, ref: a }; }
+        }
+        if (meleeTarget) {
+          targetX = meleeTarget.x; targetZ = meleeTarget.z; spd = 3.8;
+        } else {
+          if (!this.nav.isWalkable(targetX, targetZ, false)) { targetX = c.x; targetZ = c.z; }
+          spd = distP < 8 ? 3.0 : 2.6;
+        }
       }
 
       const ddx = targetX - c.x, ddz = targetZ - c.z, dist = Math.hypot(ddx, ddz);
@@ -1260,6 +1272,31 @@ export class Simulation {
       } else {
         c.speed = 0;
         if (c.state !== 'repli') c.yaw = Math.atan2(ccx - c.x, ccz - c.z);
+      }
+
+      // Coup de matraque immédiat hors charge si un CRS défensif rejoint Sacha ou un manifestant
+      if (c.state === 'defensive' && c.batonCd <= 0) {
+        let hitA = null, hdA = 2.45;
+        for (const a of this.allies) {
+          if (a.removed || a.hp <= 0) continue;
+          const da = Math.hypot(a.x - c.x, a.z - c.z);
+          if (da < hdA) { hdA = da; hitA = a; }
+        }
+        if (hitA && (hdA <= distP || this.player.invuln > 0)) {
+          c.batonCd = 1.2;
+          this.audio && this.audio.sfx('matraque', 0.65, hdA);
+          const admg = st.violence > 80 ? 30 : 20;
+          this._damageAlly(hitA, admg, c.x, c.z);
+          st.cortege = clamp(st.cortege - 0.5, 0, 100);
+          if (hitA.hp <= 0 || Math.random() < 0.1) this.spawnWoundedNear(hitA.x, hitA.z);
+        } else if (distP < 2.45 && this.player.invuln <= 0) {
+          c.batonCd = 1.2;
+          this.audio && this.audio.sfx('matraque', 0.7, distP);
+          const dmgP = st.violence > 80 ? 16 : 8;
+          st.sante = clamp(st.sante - dmgP, 0, 100); this._lastDamageAt = this.time;
+          this.player.invuln = 0.5;
+          this.player.knockVx += (this.player.x - c.x) * 2.4; this.player.knockVz += (this.player.z - c.z) * 2.4;
+        }
       }
 
       // CRS touchés par les flammes de bouteilles

@@ -142,10 +142,17 @@ export class UIManager {
     if (this._hpCtx && this.hpCanvas) this._hpCtx.clearRect(0, 0, this._hpW || 1, this._hpH || 1);
   }
 
-  // Jauges de vie au-dessus des CRS (rouges) et manifestants touchés (vert/ambre) — dessinées chaque frame.
+  // Jauges de vie CRS + pointeur directionnel — dessinés/positionnés chaque frame.
   drawOverheadBars(sim, camera) {
+    const np = this.el('nav-pointer'), ctxAct = this.el('context-action');
+    if (this.mode !== 'play' || !sim || !sim.player) {
+      if (np) np.classList.add('hidden');
+      if (ctxAct) ctxAct.classList.add('hidden');
+      if (this._hpCtx && this.hpCanvas) this.clearOverheadBars();
+      return;
+    }
+    this.updateNavPointer(sim, camera);
     if (!this._hpCtx || !this.hpCanvas) return;
-    if (this.mode !== 'play' || !sim || !sim.player) { this.clearOverheadBars(); return; }
     const W = window.innerWidth || 1280, H = window.innerHeight || 720;
     if (this._hpW !== W || this._hpH !== H) {
       this._hpW = W; this._hpH = H;
@@ -186,16 +193,58 @@ export class UIManager {
       const bw = Math.round(Math.max(22, Math.min(38, 42 - dP * 0.35)));
       drawBar(p[0], p[1], bw, 4, c.hp / 100, c.state === 'down' ? '#8c2f28' : '#ff5142');
     }
-    // Manifestants alliés : jauge visible quand leur vie baisse (attaque CRS, LBD, gaz) dans le périmètre proche.
-    for (const a of sim.allies) {
-      if (!a || a.removed || a.hp === undefined || a.hp >= 100) continue;
-      const dP = Math.hypot(a.x - px, a.z - pz);
-      if (dP > 28) continue;
-      const gy = sim.groundY(a.x, a.z) + (a.state === 'down' ? 1.35 : 2.08);
-      const p = project(a.x, gy, a.z);
-      if (!p) continue;
-      const col = a.hp <= 0 ? '#7a6a5a' : (a.hp < 35 ? '#ff9442' : '#c7e56b');
-      drawBar(p[0], p[1], 28, 3.5, a.hp / (a.maxHp || 100), col);
+  }
+
+  // Flèche directionnelle : pointe vers l'urgence active en priorité, sinon vers l'objectif du niveau.
+  updateNavPointer(sim, camera) {
+    const np = this.el('nav-pointer');
+    if (!np) return;
+    let tx, tz, isInc = false;
+    const inc = sim.incident && sim.incident.markerPos && !sim.incident.won ? sim.incident : null;
+    if (inc) { tx = inc.markerPos.x; tz = inc.markerPos.z; isInc = true; }
+    else if (sim.objectivePoint && !sim.ended) { tx = sim.objectivePoint.x; tz = sim.objectivePoint.z; }
+    else { np.classList.add('hidden'); return; }
+
+    const W = window.innerWidth || 1280, H = window.innerHeight || 720;
+    const dP = Math.hypot(tx - sim.player.x, tz - sim.player.z);
+    const hideDist = isInc ? 4.5 : 14;
+    if (dP < hideDist) { np.classList.add('hidden'); return; }
+    np.classList.remove('hidden');
+
+    const ty = sim.groundY(tx, tz) + (isInc ? 5.2 : 7.5);
+    const iv = camera.matrixWorldInverse.elements, m = camera.projectionMatrix.elements;
+    const vx = iv[0] * tx + iv[4] * ty + iv[8] * tz + iv[12];
+    const vy = iv[1] * tx + iv[5] * ty + iv[9] * tz + iv[13];
+    const vz = iv[2] * tx + iv[6] * ty + iv[10] * tz + iv[14];
+    const sx = vz < -0.5 ? (m[0] * vx + m[8] * vz) / -vz * 0.5 * W + 0.5 * W : 0;
+    const sy = vz < -0.5 ? -(m[5] * vy + m[9] * vz) / -vz * 0.5 * H + 0.5 * H : 0;
+    const onScreen = vz < -1 && sx > 70 && sx < W - 70 && sy > 72 && sy < H - 110;
+
+    const rot = this.el('np-rot'), label = this.el('np-label'), arrow = this.el('np-arrow');
+    if (label) label.textContent = `${Math.round(dP)} m`;
+    const color = isInc ? '#ff8a2b' : '#ffe14a';
+    if (arrow) { arrow.style.color = color; arrow.style.textShadow = '0 0 5px rgba(0,0,0,0.95), 0 2px 5px rgba(0,0,0,0.95)'; }
+
+    if (onScreen) {
+      np.style.left = Math.round(sx) + 'px';
+      np.style.top = Math.round(sy - 16) + 'px';
+      if (rot) rot.style.transform = 'rotate(90deg)'; // flèche vers le bas au-dessus de la zone
+    } else {
+      // Hors écran ou derrière : orbite elliptique dans les zones libres (loin des boutons tactile et de l'alerte haut-gauche)
+      const touch = document.body.classList.contains('touch-mode');
+      const topM = touch ? 68 : 78;
+      const botM = touch ? (H >= W ? 202 : 68) : 86;
+      const cx = W / 2, cy = topM + Math.max(60, H - topM - botM) / 2;
+      const rx = Math.max(36, W / 2 - (touch ? 46 : 64));
+      const ry = Math.max(36, (H - topM - botM) / 2 - 22);
+      const dx = vz < -1 ? (sx - cx) : -vx, dy = vz < -1 ? (sy - cy) : vy;
+      const ang = Math.atan2(dy, dx);
+      let px = cx + rx * Math.cos(ang), py = cy + ry * Math.sin(ang);
+      // Éviter le coin haut-gauche (jauges + alerte d'urgence)
+      if (px < (touch ? 152 : 260) && py < (touch ? (H < W ? 235 : 175) : 185)) px = touch ? 172 : 270;
+      np.style.left = Math.round(px) + 'px';
+      np.style.top = Math.round(py) + 'px';
+      if (rot) rot.style.transform = `rotate(${Math.round(ang * 180 / Math.PI)}deg)`;
     }
   }
 
@@ -261,6 +310,37 @@ export class UIManager {
         cm.classList.remove('hidden');
       } else cm.classList.add('hidden');
     } else cm.classList.add('hidden');
+
+    // Alerte d'urgence : titre + courte consigne d'action avec distance (sans long pavé de texte)
+    const incH = sim.incident && sim.incident.markerPos && !sim.incident.won ? sim.incident : null;
+    if (incH) {
+      const SHORT_HOW = {
+        wounded: 'Va au blessé, puis Agir',
+        hold: 'Reste dans le cercle jaune',
+        escort: 'Va au cercle, puis Agir',
+        decontam: 'Rejoins les balises de sérum'
+      };
+      const dInc = Math.round(Math.hypot(incH.markerPos.x - sim.player.x, incH.markerPos.z - sim.player.z));
+      e('incident-how').textContent = `${SHORT_HOW[incH.kind] || 'Rejoins le point'} · ${dInc} m`;
+    }
+
+    // Pastille contextuelle de secours : visible seulement à portée d'un blessé ou d'un allié tombé à 0 PV
+    const ctxEl = e('context-action');
+    if (ctxEl) {
+      let nearRescue = false;
+      if (!sim.ended) {
+        for (const w of (sim.wounded || [])) {
+          if (!w.rescued && Math.hypot(w.x - sim.player.x, w.z - sim.player.z) < 3.8) { nearRescue = true; break; }
+        }
+        if (!nearRescue) {
+          for (const a of sim.allies) {
+            if (!a.removed && a.hp !== undefined && a.hp <= 0 && Math.hypot(a.x - sim.player.x, a.z - sim.player.z) < 3.4) { nearRescue = true; break; }
+          }
+        }
+      }
+      ctxEl.classList.toggle('hidden', !nearRescue);
+      if (nearRescue) ctxEl.textContent = document.body.classList.contains('touch-mode') ? 'Appuie sur Agir · Secourir' : 'E · Secourir';
+    }
 
     e('gas-mask-overlay').classList.toggle('hidden', !s.maskOn);
     e('gas-breath-overlay').classList.toggle('hidden', !(h.inGas && !s.maskOn));
