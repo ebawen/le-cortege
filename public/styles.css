@@ -737,3 +737,28 @@ body.touch-mode .howto-card { max-height: calc(100dvh - 24px) !important; }
 .buff-status.warn { color: #ff6b5e; animation: pulse-danger 0.7s infinite alternate; }
 @keyframes pulse-danger { from { opacity: 1; } to { opacity: 0.55; } }
 #touch-btn-act.ready-action { background: #2ecc40 !important; color: #07160a !important; box-shadow: 0 0 16px rgba(46,204,64,0.9) !important; border-color: #c4ffbc !important; font-weight: 900 !important; }
+
+/* Jauge d'interpellation / éloignement du cortège intégrée au bloc objectif */
+.danger-gauge { margin-top: 4px; text-align: left; }
+.dg-head { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 800; line-height: 1.2; margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+.dg-track { height: 6px; background: rgba(255,255,255,0.14); border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.18); }
+.dg-fill { height: 100%; width: 0%; border-radius: 3px; background: #7cf073; transition: width 0.12s linear; }
+.danger-gauge.ok .dg-head { color: rgba(180, 240, 165, 0.92); }
+.danger-gauge.ok .dg-fill { background: #7cf073; }
+.danger-gauge.recover .dg-head { color: #e8f5a0; }
+.danger-gauge.recover .dg-fill { background: #d4e157; }
+.danger-gauge.warn .dg-head { color: #ffc14d; }
+.danger-gauge.warn .dg-fill { background: linear-gradient(90deg, #ffb52e, #ff8c1a); }
+.danger-gauge.warn .dg-track { border-color: rgba(255,181,46,0.5); }
+.danger-gauge.danger .dg-head { color: #ff7b6b; }
+.danger-gauge.danger .dg-fill { background: linear-gradient(90deg, #ff5238, #ff8c4b); }
+.danger-gauge.danger .dg-track { border-color: rgba(255,82,56,0.7); }
+.danger-gauge.crit .dg-head { color: #ff5347; animation: pulse-danger 0.45s infinite alternate; }
+.danger-gauge.crit .dg-fill { background: #ff2e1f; box-shadow: 0 0 8px rgba(255,46,31,0.8); }
+.danger-gauge.crit .dg-track { border-color: #ff5347; height: 7px; }
+body.touch-mode .dg-head { font-size: 9.5px !important; }
+body.touch-mode .dg-track { height: 5px !important; }
+body.touch-mode .danger-gauge.crit .dg-track { height: 6px !important; }
+@media (orientation: landscape) and (max-height: 560px) {
+  body.touch-mode .game-toast { top: 96px !important; }
+}

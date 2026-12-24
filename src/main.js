@@ -539,7 +539,7 @@ class GameApp {
     this.touchMove && (this.touchMove.f = 0, this.touchMove.r = 0, this.touchMove.sprint = false);
     const titles = {
       sante: ['Tu tombes sous les coups', 'Ta Santé est arrivée à 0. Reste serré contre ta foule (elle réduit les dégâts de matraque de 45 %), utilise Bandage (R) dès que ta barre descend, et appuie sur Agir pour relever tes camarades ou écarter les CRS.'],
-      isole: ['Encerclé et arrêté tout seul', 'Tu es resté isolé de ton cortège pendant 8 secondes face aux CRS. Ne fonce jamais seul devant ta manif : avance avec tes camarades (le Cri les regroupe) et amène au moins 4 manifestants dans le cercle JAUNE.'],
+      isole: ['Attrapé loin de ta manif', 'Ta jauge d’interpellation est montée à 100 % : les CRS t’ont serré hors de ta foule. Elle passe à l’orange quand tu t’éloignes du cortège, au rouge quand ils t’encercle. Reviens vers tes camarades pour la faire redescendre, et utilise Cri ou Esquive pour rompre le cercle.'],
       cortege: ['Le cortège se disperse', 'Ton Cortège est tombé à 0. Rallie les cercles VERTS pour faire grossir ton groupe et secours les camarades blessés avec Agir avant qu’ils ne soient dispersés par les charges.'],
     };
     const t = titles[why] || titles.cortege;

@@ -339,14 +339,37 @@ export class UIManager {
     e('obj-text').textContent = sim.stageHint || (lv ? lv.objective : '');
     e('obj-step').textContent = `${sim.phaseIdx + 1}/${sim.phaseDurations.length}`;
     e('obj-bar-fill').style.width = (sim.phaseProgress * 100).toFixed(1) + '%';
-    // Ligne d'etat integree au bloc objectif : alerte isolement ou bouclier collectif actif
+    // Jauge dédiée : éloignement du cortège (orange) / encerclement-capture (rouge, 100 % = arrêté) / protection (vert)
+    const dgBox = e('danger-gauge'), dgFill = e('dg-fill'), dgLabel = e('dg-label'), dgVal = e('dg-val');
+    const iso = sim.isolatedTimer || 0;
+    const pct = Math.max(0, Math.min(100, (iso / 8) * 100));
+    if (dgBox && dgFill && dgLabel && dgVal) {
+      const mNear = sim.nearMates !== undefined ? sim.nearMates : 8;
+      const cNear = sim.nearCops !== undefined ? sim.nearCops : 0;
+      const cdist = sim.crowdDist || 0;
+      let mode = 'ok';
+      if (iso > 2.4 || (cNear >= 2 && mNear < 5 && iso > 0.5)) {
+        mode = pct >= 55 ? 'crit' : 'danger';
+        dgLabel.textContent = pct >= 55 ? '⚠ CAPTURE IMMINENTE' : (cNear >= 3 ? 'CRS t’encercle' : 'Pression CRS');
+        dgVal.textContent = `${Math.max(0, 8 - iso).toFixed(1)} s`;
+      } else if ((cdist > 12 || (sim.matesClose || 0) < 3) || iso > 0.5) {
+        mode = 'warn';
+        dgLabel.textContent = '⚠ Éloigné du cortège';
+        dgVal.textContent = mNear > 0 ? `${Math.round(cdist)} m` : `${Math.round(cdist)} m seul`;
+      } else if (iso > 0.35) {
+        mode = 'recover';
+        dgLabel.textContent = 'Pression en baisse';
+        dgVal.textContent = `${Math.round(pct)} %`;
+      } else {
+        dgLabel.textContent = 'Dans ta manif';
+        dgVal.textContent = 'Protégé';
+      }
+      dgBox.className = 'danger-gauge ' + mode;
+      dgFill.style.width = pct.toFixed(1) + '%';
+    }
     const bs = e('buff-status');
     if (bs) {
-      const iso = sim.isolatedTimer || 0;
-      if (iso > 0.8) {
-        bs.textContent = `⚠ CERCLÉ PAR LES CRS — ÉCARTE-LES OU COURS ! ${Math.max(1, Math.ceil(8 - iso))} s`;
-        bs.classList.add('warn'); bs.classList.remove('hidden');
-      } else if ((sim.crowdShieldUntil || 0) > sim.time) {
+      if ((sim.crowdShieldUntil || 0) > sim.time) {
         bs.textContent = `Bouclier collectif actif · ${Math.ceil(sim.crowdShieldUntil - sim.time)} s`;
         bs.classList.remove('warn'); bs.classList.remove('hidden');
       } else {

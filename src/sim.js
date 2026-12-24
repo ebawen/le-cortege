@@ -829,14 +829,41 @@ export class Simulation {
     // Santé à 0 => défaite lisible (y compris pour les dégâts continus hors _damagePlayer)
     if (st.sante <= 0 && !this.ended) this._triggerGameOver('sante');
 
-    // 2e facon de perdre : encerclement sous pression CRS (>=4 CRS actifs a <13 m pendant 8 s consecutives -> interpellation)
-    // L'alerte ISOLÉ s'affiche dans le bloc objectif des que le danger commence ; s'ecarter ou courir remet le compteur a zero.
+    // Interpellation : risque de capture de 0 a 8 s (jauge HUD), pilote par la proximite de ta foule et des CRS
+    // Ta manif autour de toi (>=6 camarades a <11 m) te protege et fait descendre la jauge ; hors de ta foule, les CRS te serrant la font monter.
     if (!this.ended && !this._gameOverFired) {
       const p = this.player;
-      let nearC = 0;
-      for (const c of this.crs) if (c.active && c.state !== 'down' && c.hp > 0 && Math.hypot(c.x - p.x, c.z - p.z) < 13) nearC++;
-      if (nearC >= 4) this.isolatedTimer = (this.isolatedTimer || 0) + dt;
-      else this.isolatedTimer = 0;
+      let crsNear = 0, crsClose = 0;
+      for (const c of this.crs) {
+        if (!c.active || c.state === 'down' || c.hp <= 0 || (c.pushedUntil || 0) > this.time) continue;
+        const d = Math.hypot(c.x - p.x, c.z - p.z);
+        if (d < 11) crsNear++;
+        if (d < 6) crsClose++;
+      }
+      let matesNear = 0, matesClose = 0;
+      for (const a of this.allies) {
+        if (a.removed || a.hp <= 0) continue;
+        const d = Math.hypot(a.x - p.x, a.z - p.z);
+        if (d < 11) matesNear++;
+        if (d < 6.5) matesClose++;
+      }
+      const cc = this.crowdCenter || { x: p.x, z: p.z };
+      const crowdDist = Math.hypot(p.x - cc.x, p.z - cc.z);
+      this.nearCops = crsNear; this.nearMates = matesNear; this.matesClose = matesClose; this.crowdDist = crowdDist;
+
+      const detached = crowdDist > 12 || matesClose < 4;
+      const surrounded = crsNear >= 3 && detached;
+      const pinched = crsNear >= 2 && matesClose < 3 && crowdDist > 11;
+      let rate = 0;
+      if (matesClose >= 4 && crowdDist <= 10) rate = -2.2;
+      else if (surrounded) rate = Math.min(2.2, 0.95 + (crsNear - 3) * 0.25 + Math.max(0, 4 - matesClose) * 0.2);
+      else if (pinched) rate = 0.6;
+      else if (crowdDist > 12 || matesClose < 3) rate = 0.42;
+      else if (crsNear < 2) rate = -1.2;
+      else rate = -0.6;
+      this.isolatedTimer = Math.max(0, Math.min(8, (this.isolatedTimer || 0) + rate * dt));
+      // L'éloignement seul sans CRS proches monte en zone orange jusqu'à 30 % sans jamais provoquer de capture à distance
+      if (!surrounded && !pinched && crsNear < 2 && this.isolatedTimer > 2.4) this.isolatedTimer = 2.4;
       if (this.isolatedTimer >= 8) { this._triggerGameOver('isole'); return; }
     }
 
@@ -1685,6 +1712,7 @@ export class Simulation {
       windAngle: this.wind.angle, windSpeed: this.wind.speed,
       qte: this.qte, qteCd: this.qteCd,
       maskOn: st.maskOn, inGas: !!this.playerInGas,
+      isoTimer: this.isolatedTimer || 0, nearMates: this.nearMates || 0, nearCops: this.nearCops || 0, crowdDist: this.crowdDist || 0, matesClose: this.matesClose || 0,
       objectiveDist: Math.hypot(this.player.x - this.objectivePoint.x, this.player.z - this.objectivePoint.z),
     };
   }
