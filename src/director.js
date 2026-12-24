@@ -232,6 +232,14 @@ export class IncidentDirector {
   update(dt) {
     const s = this.sim, st = s.state, p = s.player;
     if (s.ended || s.paused) return;
+    // v1.6.0 : un seul objectif a la fois. Plus d'incidents chronométrés concurrents avec leur propre cercle jaune.
+    if (this.active) { this.active = null; this.points = []; this.sim.incident = null; }
+    this.cooldown = 9999;
+    if (typeof document !== 'undefined') {
+      const box = document.getElementById('incident-box');
+      if (box) box.classList.add('hidden');
+    }
+    return;
 
     // Bandeau d'échec / réussite temporaire avant disparition
     if (this._closingTimer !== undefined && this.active && (this.active.won || this.active.timeLeft <= 0)) {

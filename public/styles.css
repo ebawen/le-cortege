@@ -676,3 +676,42 @@ body.touch-mode .minimap-bar .mm-btn { color: #0e1511 !important; background: #7
   body.touch-mode .minimap-box { width: 74px !important; }
   body.touch-mode .minimap-bar .mm-btn { padding: 0 2px; }
 }
+
+
+/* --- v1.5.1 BOUTON PLEIN ÉCRAN TACTILE (Sac · ⛶ · Pause) --- */
+body.touch-mode .touch-top-btns { gap: 4px !important; }
+body.touch-mode .tbtn-mini { width: 38px !important; height: 32px !important; font-size: 10px !important; padding: 0 !important; }
+body.touch-mode .tbtn-fs { font-size: 16px !important; line-height: 1 !important; border-color: rgba(124, 240, 115, 0.65) !important; color: #7cf073 !important; }
+body.touch-mode .tbtn-fs.is-active { border-color: #ffe14a !important; color: #ffe14a !important; }
+body.touch-mode .obj-box { right: 134px !important; max-width: 260px !important; margin-left: auto !important; margin-right: auto !important; }
+
+
+/* --- v1.6.0 LI SIBILITE : boussole centrale exacte, toast d'action, inventaire épuré --- */
+body.touch-mode #qte-box, #qte-box { display: none !important; }
+.nav-pointer { position: fixed !important; left: 50% !important; top: 46% !important; width: 170px !important; height: 82px !important; margin-left: -85px !important; margin-top: -32px !important; z-index: 9 !important; pointer-events: none; }
+.nav-pointer .np-rot { position: absolute !important; left: 68px !important; top: 0px !important; width: 34px !important; height: 34px !important; transform-origin: 50% 50%; }
+.nav-pointer .np-arrow { display: block !important; width: 34px !important; height: 32px !important; font-size: 0 !important; }
+.nav-pointer .np-label { position: absolute !important; left: 85px !important; top: 42px !important; transform: translateX(-50%) !important; white-space: nowrap !important; font-size: 12.5px !important; font-weight: 800 !important; background: rgba(8, 11, 15, 0.8) !important; padding: 3px 10px !important; border-radius: 12px !important; border: 1px solid rgba(255, 255, 255, 0.2) !important; }
+
+.game-toast { position: fixed; left: 50%; transform: translateX(-50%); top: 86px; z-index: 20; background: rgba(12, 19, 12, 0.9); color: #b8ff9a; border: 1.5px solid rgba(124, 240, 115, 0.65); border-radius: 12px; padding: 7px 13px; font-size: 13px; font-weight: 700; text-align: center; max-width: min(90vw, 460px); pointer-events: none; line-height: 1.25; }
+.game-toast.hidden { display: none !important; }
+body.touch-mode .game-toast { top: 172px; max-width: 82vw; font-size: 12.5px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  body.touch-mode .game-toast { top: 74px; max-width: 52vw; }
+  .nav-pointer { top: 45% !important; }
+}
+
+body.touch-mode #touch-btn-cry { white-space: pre-line !important; line-height: 1.1 !important; font-size: 13px !important; }
+body.touch-mode #touch-btn-cry.cooling { opacity: 0.6 !important; filter: saturate(0.35) !important; }
+
+body.touch-mode .inv-second .inv-mini { display: none !important; }
+body.touch-mode.need-gas-kit .inv-second, body.touch-mode.need-bandage .inv-second { display: flex !important; }
+body.touch-mode.need-gas-kit #btn-mask, body.touch-mode.need-gas-kit #btn-serum { display: inline-flex !important; }
+body.touch-mode.need-bandage #btn-bandage { display: inline-flex !important; }
+body.touch-mode .inv-second { justify-content: flex-start !important; gap: 4px !important; }
+body.touch-mode .inv-mini { width: 32px !important; height: 26px !important; font-size: 10px !important; padding: 0 !important; }
+
+body.touch-mode #touch-btn-cry:not(.cooling) { background: linear-gradient(180deg, rgba(52, 145, 62, 0.92), rgba(25, 96, 36, 0.95)) !important; border-color: #7cf073 !important; box-shadow: 0 0 14px rgba(124, 240, 115, 0.35) !important; }
+body.touch-mode #touch-btn-cry:not(.cooling) span, body.touch-mode #touch-btn-cry:not(.cooling) { color: #eaffdf !important; }
+body.touch-mode .inv-slot .inv-k { display: none !important; }
+body.touch-mode .tbtn-fs { display: inline-flex !important; align-items: center !important; justify-content: center !important; }

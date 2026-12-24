@@ -30,6 +30,14 @@ export class UIManager {
     e('btn-howto').onclick = () => this.cb.onOpenHowto && this.cb.onOpenHowto();
     e('btn-pause-howto').onclick = () => this.cb.onOpenHowto && this.cb.onOpenHowto();
     e('btn-howto-back').onclick = () => this.cb.onCloseHowto && this.cb.onCloseHowto();
+    const bfs = e('btn-pause-fs'); if (bfs) bfs.onclick = () => this.cb.onToggleFullscreen && this.cb.onToggleFullscreen();
+    const syncFs = () => {
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      const btnT = e('touch-btn-fs'); if (btnT) { btnT.classList.toggle('is-active', isFs); btnT.title = isFs ? 'Quitter le plein écran' : 'Plein écran'; }
+      if (bfs) bfs.textContent = isFs ? 'Quitter le plein écran' : 'Plein écran';
+    };
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
     e('btn-close-map').onclick = () => this.cb.onToggleMap && this.cb.onToggleMap(false);
     e('btn-close-map-bottom').onclick = () => this.cb.onToggleMap && this.cb.onToggleMap(false);
     const mb = e('minimap-box');
@@ -213,60 +221,46 @@ export class UIManager {
   }
 
   // Flèche directionnelle : pointe vers l'urgence active en priorité, sinon vers l'objectif du niveau.
+  // Boussole centrale exacte : position fixe (CSS), rotation calculee dans le repere camera (xC droite, -zC devant).
   updateNavPointer(sim, camera) {
     const np = this.el('nav-pointer');
     if (!np) return;
-    const mm = this.el('map-modal');
-    if (mm && !mm.classList.contains('hidden')) { np.classList.add('hidden'); return; }
-    let tx, tz, isInc = false;
-    const inc = sim.incident && sim.incident.markerPos && !sim.incident.won ? sim.incident : null;
-    if (inc) { tx = inc.markerPos.x; tz = inc.markerPos.z; isInc = true; }
-    else if (sim.objectivePoint && !sim.ended) { tx = sim.objectivePoint.x; tz = sim.objectivePoint.z; }
-    else { np.classList.add('hidden'); return; }
+    const mm = this.el('map-modal'), im = this.el('inv-modal');
+    const blocked = this.mode !== 'play' || (mm && !mm.classList.contains('hidden')) || (im && !im.classList.contains('hidden')) || sim.ended || sim.pendingChoice;
+    const op = sim.objectivePoint;
+    if (blocked || !op) { np.classList.add('hidden'); return; }
+    const dP = Math.hypot(op.x - sim.player.x, op.z - sim.player.z);
+    if (dP < 8) { np.classList.add('hidden'); return; }
 
-    const W = window.innerWidth || 1280, H = window.innerHeight || 720;
-    const dP = Math.hypot(tx - sim.player.x, tz - sim.player.z);
-    const hideDist = isInc ? 4.5 : 14;
-    if (dP < hideDist) { np.classList.add('hidden'); return; }
-    np.classList.remove('hidden');
-
-    const ty = sim.groundY(tx, tz) + (isInc ? 5.2 : 7.5);
-    const iv = camera.matrixWorldInverse.elements, m = camera.projectionMatrix.elements;
-    const vx = iv[0] * tx + iv[4] * ty + iv[8] * tz + iv[12];
-    const vy = iv[1] * tx + iv[5] * ty + iv[9] * tz + iv[13];
-    const vz = iv[2] * tx + iv[6] * ty + iv[10] * tz + iv[14];
-    const sx = vz < -0.5 ? (m[0] * vx + m[8] * vz) / -vz * 0.5 * W + 0.5 * W : 0;
-    const sy = vz < -0.5 ? -(m[5] * vy + m[9] * vz) / -vz * 0.5 * H + 0.5 * H : 0;
-    const onScreen = vz < -1 && sx > 70 && sx < W - 70 && sy > 72 && sy < H - 110;
+    const tx = op.x, ty = (sim.groundY ? sim.groundY(tx, op.z) : 0) + 1.5, tz = op.z;
+    const iv = camera.matrixWorldInverse.elements;
+    const xC = iv[0] * tx + iv[4] * ty + iv[8] * tz + iv[12];
+    const zC = iv[2] * tx + iv[6] * ty + iv[10] * tz + iv[14];
+    // zC < 0 = devant la camera ; angle 0 = tout droit (flèche SVG pointant en haut à rotate(0deg))
+    const deg = Math.atan2(xC, -zC) * 180 / Math.PI;
+    const abs = Math.abs(deg);
+    const side = deg >= 0 ? 'droite' : 'gauche';
+    let dirTxt = 'tout droit';
+    if (abs >= 24 && abs < 62) dirTxt = 'en avant à ' + side;
+    else if (abs >= 62 && abs <= 118) dirTxt = 'à ' + side;
+    else if (abs > 118 && abs <= 154) dirTxt = 'en arrière à ' + side;
+    else if (abs > 154) dirTxt = 'demi-tour';
 
     const rot = this.el('np-rot'), label = this.el('np-label'), arrow = this.el('np-arrow');
-    if (label) label.textContent = `${Math.round(dP)} m`;
-    const color = isInc ? '#ff8a2b' : '#ffe14a';
-    if (arrow) { arrow.style.color = color; arrow.style.textShadow = '0 0 5px rgba(0,0,0,0.95), 0 2px 5px rgba(0,0,0,0.95)'; }
+    if (rot) rot.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+    const col = sim.stageKind === 'mobilize' ? '#7cf073' : '#ffe14a';
+    if (arrow) arrow.style.color = col;
+    if (label) { label.style.color = col; label.textContent = `${dirTxt} · ${Math.round(dP)} m`; }
+    np.classList.remove('hidden');
+  }
 
-    if (onScreen) {
-      np.style.left = Math.round(sx) + 'px';
-      np.style.top = Math.round(sy - 16) + 'px';
-      if (rot) rot.style.transform = 'rotate(90deg)'; // flèche vers le bas au-dessus de la zone
-    } else {
-      // Hors écran ou derrière : orbite elliptique dans les zones libres (loin des boutons tactile et de l'alerte haut-gauche)
-      const touch = document.body.classList.contains('touch-mode');
-      const topM = touch ? 68 : 78;
-      const botM = touch ? (H >= W ? 202 : 68) : 86;
-      const cx = W / 2, cy = topM + Math.max(60, H - topM - botM) / 2;
-      const rx = Math.max(36, W / 2 - (touch ? 46 : 64));
-      const ry = Math.max(36, (H - topM - botM) / 2 - 22);
-      const dx = vz < -1 ? (sx - cx) : -vx, dy = vz < -1 ? (sy - cy) : vy;
-      const ang = Math.atan2(dy, dx);
-      let px = cx + rx * Math.cos(ang), py = cy + ry * Math.sin(ang);
-      // Éviter le coin haut-gauche (jauges + alerte d'urgence)
-      if (px < (touch ? 152 : 260) && py < (touch ? (H < W ? 235 : 175) : 185)) px = touch ? 172 : 270;
-      // Éviter la mini-carte en haut à droite
-      if (px > W - (touch ? (H < W ? 92 : 112) : 178) && py < (touch ? (H < W ? 142 : 176) : 208)) px = W - (touch ? (H < W ? 94 : 114) : 180);
-      np.style.left = Math.round(px) + 'px';
-      np.style.top = Math.round(py) + 'px';
-      if (rot) rot.style.transform = `rotate(${Math.round(ang * 180 / Math.PI)}deg)`;
-    }
+  showToast(msg) {
+    const el = this.el('game-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
   }
 
   updateHUD(sim, camera, playerYawCam) {
@@ -274,6 +268,8 @@ export class UIManager {
     if (now - this._lastHudAt < 50) return;
     this._lastHudAt = now;
     const e = this.el, s = sim.state, h = sim.hudState;
+    if (sim && !sim._toastHooked) { sim._toastHooked = true; sim.onToast = (m) => this.showToast(m); }
+    e('incident-box').classList.add('hidden');
 
     const setBar = (name, val) => {
       e('bar-' + name).style.width = Math.max(0, Math.min(100, val)).toFixed(1) + '%';
@@ -357,6 +353,12 @@ export class UIManager {
     this._flashHp = s.sante;
 
     // QTE
+    const bcry = document.getElementById('touch-btn-cry');
+    if (bcry) { const cd = Math.ceil(sim.qteCd || 0); const txt = cd > 0 ? ('Cri\n' + cd + 's') : 'Cri'; if (bcry.textContent !== txt) bcry.textContent = txt; bcry.classList.toggle('cooling', cd > 0); }
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('need-gas-kit', s.souffle < 68 || !!sim.playerInGas || !!s.maskOn);
+      document.body.classList.toggle('need-bandage', s.sante < 58);
+    }
     const qb = e('qte-box');
     if (sim.qte.active) {
       qb.classList.remove('hidden');

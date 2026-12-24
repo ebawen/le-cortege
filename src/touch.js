@@ -45,7 +45,7 @@ export function setupTouchControls(app) {
     const mag = Math.min(1, Math.hypot(nx, ny));
     app.touchMove.f = -ny;
     app.touchMove.r = nx;
-    app.touchMove.sprint = mag > 0.88;
+    app.touchMove.sprint = mag > 0.62;
     zone.classList.add('engaged');
   }
 
@@ -140,6 +140,7 @@ export function setupTouchControls(app) {
   bindAction('touch-btn-act', () => { if (app.mode === 'play' && !app.sim.paused) app.sim.interact(); });
   bindAction('touch-btn-pause', () => app.handleEscape());
   bindAction('touch-btn-bag', () => { if (app.mode === 'play') app.toggleInventory(); });
+  bindAction('touch-btn-fs', () => { app.toggleFullscreen(); });
 
   // Tap directement sur les anneaux du QTE
   const qteBox = el('qte-box');

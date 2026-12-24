@@ -280,7 +280,9 @@ export class Simulation {
     if (p.dodging) {
       vx = p.dirX * 12.5; vz = p.dirZ * 12.5;
     } else if (mag > 0.01) {
-      const spd = sprint ? 6.2 : 3.3;
+      const groupNear = this.allies.filter(a => !a.removed && a.hp > 0 && Math.hypot(a.x - p.x, a.z - p.z) < 16).length >= 5;
+      const boost = groupNear ? 1.2 : 1.0; // élan de la foule groupée autour de Sacha
+      const spd = (sprint ? 6.6 : 3.8) * boost;
       vx = (dx / mag) * spd * mag; vz = (dz / mag) * spd * mag;
     }
     vx += p.knockVx; vz += p.knockVz;
@@ -475,40 +477,48 @@ export class Simulation {
     return true;
   }
 
-  // QTE de rythme du cri de ralliement (Espace)
+  // Cri de ralliement militant : 1 pression = effet immediat (plus de QTE a anneaux bloquant le joueur)
   qteKey() {
     if (this.paused || this.ended || this.pendingChoice) return false;
-    if (!this.qte.active) {
-      if (this.qteCd > 0 || this.pendingChoice) return false;
-      this.qte = { active: true, beat: 0, t: 0, period: 1.25, hits: 0, windowHalf: 0.17 };
-      if (this.audio) { this.audio.sfx('foule', 0.75); this.audio.speak('foule_01'); }
-      return true;
+    if (this.qteCd > 0) return false;
+    this.qte.active = false;
+    this.qteCd = 12;
+    const st = this.state;
+    st.cortege = clamp(st.cortege + 24, 0, 100);
+    st.solidarite = clamp(st.solidarite + 16, 0, 100);
+    st.violence = clamp(st.violence - 8, 0, 100);
+    st.souffle = clamp(st.souffle + 25, 0, 100);
+    let revived = 0;
+    for (const a of this.allies) {
+      if (a.removed) continue;
+      if (a.hp <= 0 && revived < 5 && Math.hypot(a.x - this.player.x, a.z - this.player.z) < 38) {
+        a.hp = 55; a.state = 'follow'; a.downTimer = 0; a.lastHitAt = this.time; revived++;
+      } else if (a.state === 'hold' || a.state === 'flee') {
+        a.state = 'follow';
+      }
     }
-    const q = this.qte;
-    const p = (q.t % q.period) / q.period;
-    const distEdge = Math.min(p, 1 - p); // le cercle atteint l'anneau à la fin du cycle (p≈1/0)
-    const good = distEdge < q.windowHalf;
-    if (good) q.hits += 1;
-    q.beat += 1;
-    q.t = 0;
-    if (this.audio) this.audio.sfx(good ? 'matraque' : 'radio', good ? 0.4 : 0.15);
-    if (q.beat >= 3) this._finishQTE();
+    const rallied = rallyNearByCry(this, 30);
+    for (const c of this.crs) {
+      if (!c.active || c.state === 'down' || c.hp <= 0) continue;
+      const d = Math.hypot(c.x - this.player.x, c.z - this.player.z);
+      if (d < 9 && d > 0.1) {
+        const fx = (c.x - this.player.x) / d, fz = (c.z - this.player.z) / d;
+        const rp = this._safePoint(c.x + fx * 7, c.z + fz * 7);
+        c.pushedUntil = this.time + 7; c.pushRestX = rp.x; c.pushRestZ = rp.z; c.pushForT = c.pushedUntil;
+        c.batonCd = Math.max(c.batonCd || 0, 2.2);
+      }
+    }
+    if (this.audio) {
+      this.audio.sfx('foule', 0.85);
+      this.audio.speakCooldown('foule_01', 4);
+      this.audio._startChant && this.audio._startChant();
+    }
+    this.onToast && this.onToast(rallied > 0 ? 'CRI ! Ta manif se regroupe et des habitants te rejoignent !' : 'CRI ! Ta manif se regroupe et se relève.');
     return true;
   }
 
   _finishQTE() {
-    const q = this.qte;
-    q.active = false;
-    this.qteCd = 10;
-    const st = this.state;
-    st.cortege = clamp(st.cortege + 7 + q.hits * 6, 0, 100);
-    st.solidarite = clamp(st.solidarite + 4 + q.hits * 4, 0, 100);
-    st.violence = clamp(st.violence - q.hits * 3, 0, 100);
-    if (q.hits >= 2) {
-      if (this.audio) this.audio.speakCooldown('sacha_10', 20);
-      this._playerTalkUntil = this.time + 3;
-    } else if (this.audio) this.audio.speakCooldown('sacha_02', 15);
-    if (q.hits >= 1) rallyNearByCry(this, 26);
+    this.qte.active = false;
   }
 
   // Choix moral : opt = 'A' ou 'B'
@@ -683,17 +693,17 @@ export class Simulation {
     p.dodgeCd = Math.max(0, p.dodgeCd - dt);
     if (p.dodging) { p.dodgeTimer -= dt; if (p.dodgeTimer <= 0) p.dodging = false; }
     this.qteCd = Math.max(0, this.qteCd - dt);
+    // Secours automatique des blessés à proximité immédiate
+    for (const w of this.wounded) {
+      if (!w.rescued && Math.hypot(w.x - p.x, w.z - p.z) < 3.2) {
+        this._rescueWounded(w, true);
+        this.onToast && this.onToast('Blessé relevé ! Solidarité et Cortège renforcés.');
+      }
+    }
     this._playerTalkUntil = Math.max(0, this._playerTalkUntil - dt);
 
     // QTE en cours : défilement du rythme
-    if (this.qte.active) {
-      this.qte.t += dt;
-      if (this.qte.t >= this.qte.period * 1.18) {
-        // battement manqué
-        this.qte.beat += 1; this.qte.t = 0;
-        if (this.qte.beat >= 3) this._finishQTE();
-      }
-    }
+    if (this.qte.active) this.qte.active = false;
 
     // Vent aléatoire qui pousse les gaz
     this.wind.timer -= dt;
@@ -720,7 +730,7 @@ export class Simulation {
       st.souffle = clamp(st.souffle + 4.2 * dt, 0, 100);
     }
     if (st.souffle <= 0.1) { st.sante = clamp(st.sante - 1.6 * dt, 0, 100); this._lastDamageAt = this.time; }
-    if (this.time - this._lastDamageAt > 10) st.sante = clamp(st.sante + 0.55 * dt, 0, 100);
+    if (this.time - this._lastDamageAt > 5) st.sante = clamp(st.sante + 3.0 * dt, 0, 100);
 
     // Feux
     for (let i = this.fires.length - 1; i >= 0; i--) {
@@ -814,8 +824,9 @@ export class Simulation {
           this.audio && this.audio.sfx('lbd', 0.8, distP * 0.4);
           this.audio && this.audio.speakCooldown('piou_07', 45);
           if (distP < 42 && this.player.invuln <= 0 && Math.random() < 0.6) {
-            const dmg = st.violence > 80 ? 16 : 8;
+            const dmg = st.violence > 80 ? 14 : 7;
             st.sante = clamp(st.sante - dmg, 0, 100); this._lastDamageAt = this.time;
+            this.player.invuln = Math.max(this.player.invuln, 0.9);
           } else {
             let bestAlly = null, bdA = 38;
             for (const a of this.allies) {
@@ -1256,9 +1267,10 @@ export class Simulation {
               this.audio && this.audio.sfx('matraque', 0.75, distP);
               if (tgt === this.player) {
                 if (this.player.invuln <= 0) {
-                  const dmg = (st.violence > 80 ? 18 : 9); // x2 exactement si Violence > 80
+                  const protectedByCrowd = this.allies.filter(a => !a.removed && a.hp > 0 && Math.hypot(a.x - this.player.x, a.z - this.player.z) < 8).length >= 5;
+                  const dmg = Math.round((st.violence > 80 ? 12 : 6) * (protectedByCrowd ? 0.7 : 1)); // matraque soutenable en restant groupé
                   st.sante = clamp(st.sante - dmg, 0, 100); this._lastDamageAt = this.time;
-                  this.player.invuln = 0.45;
+                  this.player.invuln = 1.25;
                   const kx = (this.player.x - c.x) / Math.max(1, dd), kz = (this.player.z - c.z) / Math.max(1, dd);
                   this.player.knockVx += kx * 5.0; this.player.knockVz += kz * 5.0;
                 }
@@ -1336,9 +1348,9 @@ export class Simulation {
         } else if (distP < 2.45 && this.player.invuln <= 0) {
           c.batonCd = 1.2;
           this.audio && this.audio.sfx('matraque', 0.7, distP);
-          const dmgP = st.violence > 80 ? 16 : 8;
+          const dmgP = st.violence > 80 ? 11 : 6;
           st.sante = clamp(st.sante - dmgP, 0, 100); this._lastDamageAt = this.time;
-          this.player.invuln = 0.5;
+          this.player.invuln = 1.25;
           this.player.knockVx += (this.player.x - c.x) * 2.4; this.player.knockVz += (this.player.z - c.z) * 2.4;
         }
       }

@@ -427,7 +427,7 @@ export class MapView {
     }
 
     if (this.bigSub) {
-      const kindLbl = { mobilize: 'Mobilisation (cercles verts)', reach: 'Percée / avancée vers la zone jaune', hold: 'Tenue collective dans la zone jaune', clear: 'Écartement du cordon CRS' };
+      const kindLbl = { mobilize: 'Mobilisation (cercles verts)', reach: 'Percée / avancée vers la zone jaune', hold: 'Tenue collective dans la zone jaune', clear: 'Écartement du cordon CRS', march: 'Mener le cortège' };
       this.bigSub.textContent = `${sim.data.levels.find(l => l.n === sim.levelNum)?.title || ''} — Étape ${sim.phaseIdx + 1}/5 : ${sim.stageTitle || ''} · ${kindLbl[sim.stageKind] || ''}`;
     }
   }

@@ -52,6 +52,20 @@ class GameApp {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 0.4, 3000);
+    const _onFsChange = () => {
+      setTimeout(() => {
+        if (this.camera && this.renderer) {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+      }, 80);
+      if (!(document.fullscreenElement || document.webkitFullscreenElement) && window.screen && screen.orientation && screen.orientation.unlock) {
+        try { screen.orientation.unlock(); } catch (_) {}
+      }
+    };
+    document.addEventListener('fullscreenchange', _onFsChange);
+    document.addEventListener('webkitfullscreenchange', _onFsChange);
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
@@ -84,6 +98,7 @@ class GameApp {
       onToggleMap: (force) => this.toggleMap(force),
       onOpenHowto: () => this.openHowto(),
       onCloseHowto: () => this.closeHowto(),
+      onToggleFullscreen: () => this.toggleFullscreen(),
     });
     this.mapView = new MapView();
 
@@ -250,6 +265,7 @@ class GameApp {
         this.handleEscape();
         return;
       }
+      if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); this.toggleFullscreen(); return; }
       if (e.code === 'KeyM' && !e.repeat) {
         if (this.mode === 'play' || (this.mapView && this.mapView.openState)) { e.preventDefault(); this.toggleMap(); }
         return;
@@ -291,6 +307,36 @@ class GameApp {
     else if (this.mode === 'pause') this.resumeGame();
     else if (this.mode === 'options') this.closeOptions(this.ui.prevScreen);
     else if (this.mode === 'credits') { this.mode = 'title'; this.ui.show('title'); }
+  }
+
+  async toggleFullscreen() {
+    const doc = document;
+    const root = doc.documentElement;
+    try {
+      this.audio && this.audio.unlock && this.audio.unlock();
+      const fsEl = doc.fullscreenElement || doc.webkitFullscreenElement;
+      if (fsEl) {
+        if (doc.exitFullscreen) await doc.exitFullscreen();
+        else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+      } else {
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (!req) return false;
+        try { await req.call(root, { navigationUI: 'hide' }); }
+        catch (_) { await req.call(root); }
+        // En horizontal sur mobile : garder le paysage verrouillé tant que le plein écran est actif
+        if (this.touchMode && window.innerWidth > window.innerHeight && window.screen && screen.orientation && screen.orientation.lock) {
+          try { await screen.orientation.lock('landscape'); } catch (_) {}
+        }
+      }
+      if (this.camera && this.renderer) {
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+      return true;
+    } catch (err) {
+      return false;
+    }
   }
 
   toggleMap(force) {

@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0c0e12">
   <title>La Boucle : Le Cortège</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23e6ff00%22/><text x=%226%22 y=%2223%22 font-size=%2220%22 font-family=%22Arial%22 font-weight=%22bold%22>LB</text></svg>">
   <link rel="stylesheet" href="styles.__BUILD_HASH__.css">
@@ -64,7 +67,8 @@
     </div>
 
     <div id="compass-obj" class="compass-marker hidden"><span class="diamond"></span><span id="compass-dist">0 m</span></div>
-    <div id="nav-pointer" class="nav-pointer hidden"><span id="np-rot" class="np-rot"><span id="np-arrow" class="np-arrow">➤</span></span><span id="np-label" class="np-label">0 m</span></div>
+    <div id="game-toast" class="game-toast hidden" role="status"></div>
+    <div id="nav-pointer" class="nav-pointer hidden"><span id="np-rot" class="np-rot"><span id="np-arrow" class="np-arrow"><svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path d="M12 1.5 L21.5 20.5 L12 15.4 L2.5 20.5 Z" fill="currentColor" stroke="#0b0d10" stroke-width="2.2" stroke-linejoin="round"/></svg></span></span><span id="np-label" class="np-label">0 m</span></div>
     <div id="context-action" class="context-action hidden"></div>
     <div id="crosshair"><span></span></div>
 
@@ -121,6 +125,7 @@
       </div>
       <div class="touch-top-btns">
         <button id="touch-btn-bag" class="tbtn-mini" aria-label="Inventaire">Sac</button>
+        <button id="touch-btn-fs" class="tbtn-mini tbtn-fs" aria-label="Plein écran" title="Plein écran"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="touch-btn-pause" class="tbtn-mini" aria-label="Pause">❚❚</button>
       </div>
     </div>
@@ -227,7 +232,7 @@
         <div><strong>Clic gauche</strong> Lancer un projectile</div><div><strong>Clic droit</strong> Esquive</div>
         <div><strong>Espace</strong> Cri de ralliement (rythme)</div><div><strong>E</strong> Interagir / blessé / parler</div>
         <div><strong>Tab</strong> Inventaire</div><div><strong>Échap</strong> Pause</div>
-        <div><strong>3–6</strong> Type de projectile</div><div><strong>G / X / R / B</strong> Masque / sérum / bandage / barricade</div><div><strong>M</strong> Grande carte · <strong>E contact</strong> Écarter CRS</div>
+        <div><strong>3–6</strong> Type de projectile</div><div><strong>G / X / R / B</strong> Masque / sérum / bandage / barricade</div><div><strong>M</strong> Carte · <strong>E contact</strong> Écarter CRS · <strong>F</strong> Plein écran</div>
       </div>
 <div class="controls-recap touch-recap">
         <div><strong>Joystick gauche</strong> Marcher / courir</div><div><strong>Glisser à droite</strong> Orienter la caméra</div>
@@ -252,15 +257,15 @@
   <!-- Guide : comment jouer en militant -->
   <div id="screen-howto" class="screen overlay-screen hidden">
     <div class="panel-card howto-card">
-      <h2>Mener la mobilisation</h2>
-      <p class="howto-intro">C’est un jeu militant : la victoire ne vient pas du chrono, mais de ce que tu construis et tiens ensemble sur la rue.</p>
+      <h2>Comment jouer — Mener la mobilisation</h2>
+      <p class="howto-intro">Une seule règle sur tout le jeu : <b>VERT</b> pour rallier du monde, <b>JAUNE</b> pour mener ta manif.</p>
       <div class="howto-grid">
-        <div class="howto-item"><strong>1. Objectif concret, jamais de minuteur vide</strong><span>Chaque niveau a 5 étapes actives affichées en haut. Suis la <b>flèche jaune</b> et la distance (ou <b>orange</b> pour une urgence à secourir d’abord).</span></div>
-        <div class="howto-item"><strong>2. La carte pour s’orienter</strong><span>La <b>mini-carte</b> en haut à droite montre les rues, le Doubs, ta foule (vert) et les CRS (rouge). Touche-la (ou <b>M</b>) pour la <b>grande carte</b> : le jeu se met en pause, les lieux sont nommés.</span></div>
-        <div class="howto-item"><strong>3. Faire grandir ton cortège</strong><span>Quand l’objectif dit « Rallier », va dans les <b>cercles VERTS</b> : des riverains te rejoignent vraiment et la foule passe de ~18 à 30+ manifestants. Un <b>Cri</b> réussi (rythme) rallie aussi les cercles à moins de 26 m.</span></div>
-        <div class="howto-item"><strong>4. Écarter les CRS &amp; tenir ensemble</strong><span>Pour tenir une zone jaune, reste dedans <b>avec ta manif</b> (elle grossit la barre de mission ; hors zone ça stagne). Au contact, <b>Agir (E)</b> pousse un CRS hors de la ligne presque sans Violence ; lancer des pierres/mortiers fait baisser la jauge rouge CRS (à 0 PV ils restent à terre) mais augmente la Violence (plus de charges, gaz et tirs).</span></div>
-        <div class="howto-item"><strong>5. Comprendre tes 3 barres &amp; les choix</strong><span>En haut à gauche : <b>Cortège</b> (l’unité — à 0 % la manif se disperse), <b>Violence</b> (l’escalade — au-delà de 80 les coups CRS doublent) et ta <b>Santé</b>. Aux dilemmes moraux, les effets sont écrits sur les boutons et tes actes décident de la fin (La Rue, La Préfecture ou Le Pont).</span></div>
-        <div class="howto-item"><strong>6. Jouer sans chercher ses boutons</strong><span><b>PC</b> : ZQSD/WASD marcher · Souris caméra · Clic gauche Lancer · Clic droit Esquive · Espace Cri · E Agir · 3–6 Projectile · Tab Sac · M Carte · G Masque / X Sérum / R Bandage / B Barricade.</span><span><b>Téléphone</b> : Joystick bas-gauche · Glisser sur l’écran pour la caméra · Boutons Agir / Cri / Esquive / Lancer en bas à droite · Mini-icônes du bas ou Sac pour projectiles et soins.</span></div>
+        <div class="howto-item"><strong>1. Cercle VERT = ta foule grossit</strong><span>Suis la flèche au centre de l’écran jusqu’au cercle <b>VERT</b>. Reste-y 1 seconde : des habitants te rejoignent vraiment (ta manif passe de 18 à 30+ personnes).</span></div>
+        <div class="howto-item"><strong>2. Cercle JAUNE = ta manif force le passage</strong><span>Entre dans le grand cercle <b>JAUNE</b> et <b>reste dedans 8 secondes avec ta manif</b> : ta foule pousse physiquement les CRS hors de la zone et la barre de mission monte jusqu’à 100 %.</span></div>
+        <div class="howto-item"><strong>3. Le bouton CRI sauve ta manif</strong><span>Si ta foule recule, se disperse ou perd des manifestants, appuie sur <b>Cri</b> (ou <b>Espace</b> sur PC) : <b>un seul appui</b> regroupe la foule, la fait chanter et relève les camarades à terre. Recharge : 12 s (le compte à rebours s’affiche sur le bouton).</span></div>
+        <div class="howto-item"><strong>Et si je me perds ou j’ai peur ?</strong><span>Touche la <b>mini-carte</b> (ou <b>M</b> sur PC) pour ouvrir la <b>grande carte</b> de Besançon — le jeu se met en pause. Sur le bouton plein écran <b>⛶</b> (ou touche <b>F</b> sur PC) : le jeu passe en plein écran.</span></div>
+        <div class="howto-item"><strong>Gaz, pierres et choix moraux</strong><span>Quand tu es dans le gaz ou blessé, les boutons <b>Masque / Sérum / Bandage</b> apparaissent en bas (ou touche <b>G / X / R</b>). Les projectiles (pierres, mortiers) mettent les CRS au tapis à 0 PV mais augmentent <b>Violence</b> (plus de charges et de tirs LBD). Aux choix moraux, lis les effets écrits sur les boutons : ils décident de ta fin.</span></div>
+        <div class="howto-item"><strong>Contrôles</strong><span><b>PC</b> : ZQSD/WASD marcher · souris caméra · Clic gauche Lancer · Espace Cri · E Agir · M Carte · F Plein écran · Tab Sac.</span><span><b>Téléphone</b> : joystick bas-gauche pour marcher · glisser à droite pour tourner la caméra · boutons Agir / Cri / Esquive / Lancer en bas à droite.</span></div>
       </div>
       <button id="btn-howto-back" class="btn primary big">Retour</button>
     </div>
@@ -287,6 +292,7 @@
         <button id="btn-resume" class="btn primary">Reprendre</button>
         <button id="btn-pause-options" class="btn">Options</button>
         <button id="btn-pause-howto" class="btn">Comment jouer</button>
+        <button id="btn-pause-fs" class="btn">Plein écran</button>
         <button id="btn-quit" class="btn secondary">Quitter</button>
       </div>
       <div class="controls-recap compact">
