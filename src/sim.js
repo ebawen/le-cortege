@@ -90,7 +90,7 @@ export class Simulation {
     };
     this.player = {
       x: 0, z: 0, yaw: 0, speed: 0, invuln: 0, dodgeTimer: 0, dodgeCd: 0, dodging: false,
-      healTimer: 0, dirX: 0, dirZ: 1, knockVx: 0, knockVz: 0,
+      healTimer: 0, dirX: 0, dirZ: 1, knockVx: 0, knockVz: 0, hurtAt: -99, hurtDirX: 0, hurtDirZ: 1, hurtPower: 0, pushAnimAt: -99, bumpAt: -99,
     };
   }
 
@@ -449,16 +449,19 @@ export class Simulation {
         const c = t.ref;
         const dx = c.x - p.x, dz = c.z - p.z, dd = Math.hypot(dx, dz) || 1;
         this._pushCd = this.time + 0.45;
+        p.pushAnimAt = this.time; // geste visible d'écarter
         c.hp -= 40;
         c.lastHitAt = this.time;
+        this._markHurt(c, p.x, p.z, 1.3);
+        this._spawnImpactFX(c.x, c.z, 'push', 1.25);
+        c.kx = (c.kx || 0) + (dx / dd) * 10.5; c.kz = (c.kz || 0) + (dz / dd) * 10.5; // projection physique amortie
+        c.swingTarget = null; c.swingAt = -99; c.swingResolved = true; // le choc interrompt la levée de matraque
         this.audio && this.audio.sfx('matraque', 0.85, dd);
         if (c.hp <= 0) {
           this._downCRS(c);
         } else {
           const op = this.objectivePoint, rad = op ? (op.radius || 12) : 12;
-          const sp = this._safePoint(c.x + (dx / dd) * 0.9, c.z + (dz / dd) * 0.9);
-          c.x = sp.x; c.z = sp.z;
-          c.pushedUntil = this.time + 1.6;
+          c.pushedUntil = this.time + 1.5;
           c.state = 'pushed';
           // En étape JAUNE, le CRS repousse cherche à reculer HORS du rond JAUNE (et non à y rester debout)
           if (this.stageKind === 'march' && op && Math.hypot(c.x - op.x, c.z - op.z) < rad + 1) {
@@ -717,7 +720,7 @@ export class Simulation {
     this._gameOverFired = false;
     this.state.cortege = 58; this.state.violence = 14; this.state.solidarite = 52;
     this.state.sante = 100; this.state.souffle = 100; this.state.maskOn = false;
-    this.isolatedTimer = 0; this._pushCd = 0; this.nearCops = 0; this.nearMates = 8; this.matesClose = 6; this.crowdDist = 4;
+    this.isolatedTimer = 0; this._pushCd = 0; this.fxImpacts = []; this.nearCops = 0; this.nearMates = 8; this.matesClose = 6; this.crowdDist = 4;
     this.phaseProgress = 0;
     this.phaseIdx = this.checkpoint ? this.checkpoint.phaseIdx : 0;
     this._trail = []; this._cortegeLoose = false;
@@ -804,6 +807,7 @@ export class Simulation {
     this._updateProjectiles(dt);
     this._updateAllies(dt);
     this._updateCRS(dt);
+    this._updateCombatContact(dt);
     this._separateCrowd(dt);
     this._separatePlayerCRS(dt);
 
@@ -1346,9 +1350,24 @@ export class Simulation {
       c.batonCd = Math.max(0, c.batonCd - dt);
       if (c.hp <= 0 && c.state !== 'down') this._downCRS(c);
       if (c.state === 'down') {
-        // À 0 PV le CRS est totalement hors de combat (plus de repli/relèvement automatique ni attaque)
+        // À 0 PV le CRS est totalement hors de combat : sa vélocité de chute s'amortit au sol
+        if (c.kx || c.kz) {
+          const kx = c.kx || 0, kz = c.kz || 0;
+          const mvK = this.world && this.world.moveActor ? this.world.moveActor(c.x, c.z, kx * dt * 0.4, kz * dt * 0.4, 0.33) : { x: c.x + kx * dt * 0.4, z: c.z + kz * dt * 0.4 };
+          c.x = mvK.x; c.z = mvK.z;
+          const dK = Math.max(0, 1 - dt * 10); c.kx *= dK; c.kz *= dK;
+          if (Math.hypot(c.kx, c.kz) < 0.1) { c.kx = 0; c.kz = 0; }
+        }
         c.speed = 0; c.hp = 0; c.batonCd = 999; c.reforming = false;
         continue;
+      }
+      if (c.kx || c.kz) {
+        const kd = Math.hypot(c.kx || 0, c.kz || 0);
+        if (kd > 0.08) {
+          const mvK = this.world && this.world.moveActor ? this.world.moveActor(c.x, c.z, c.kx * dt, c.kz * dt, 0.33) : { x: c.x + c.kx * dt, z: c.z + c.kz * dt };
+          c.x = mvK.x; c.z = mvK.z;
+          const dK = Math.max(0, 1 - dt * 7.5); c.kx *= dK; c.kz *= dK;
+        } else { c.kx = 0; c.kz = 0; }
       }
       if (c.reforming) {
         c.downTimer -= dt;
@@ -1401,25 +1420,7 @@ export class Simulation {
           if (dd < 2.45) {
             spd = 0;
             if (c.batonCd <= 0) {
-              c.batonCd = 1.12;
-              this.audio && this.audio.sfx('matraque', 0.75, distP);
-              if (tgt === this.player) {
-                if (this.player.invuln <= 0) {
-                  const protectedByCrowd = this.allies.filter(a => !a.removed && a.hp > 0 && Math.hypot(a.x - this.player.x, a.z - this.player.z) < 8).length >= 5;
-                  const dmg = Math.round((st.violence > 80 ? 16 : 10) * (protectedByCrowd ? 0.55 : 1)); // ta manif te fait ecran : degats tres reduits en groupe
-                  this._damagePlayer(dmg, c.x, c.z);
-                  this.player.invuln = 1.1;
-                  const kx = (this.player.x - c.x) / Math.max(1, dd), kz = (this.player.z - c.z) / Math.max(1, dd);
-                  this.player.knockVx += kx * 5.0; this.player.knockVz += kz * 5.0;
-                }
-              } else {
-                // CRS frappe un manifestant : chaque attaque enlève de la vie
-                const admg = st.violence > 80 ? 30 : 20;
-                this._damageAlly(tgt, admg, c.x, c.z);
-                st.cortege = clamp(st.cortege - 0.22, 0, 100);
-                st.solidarite = clamp(st.solidarite - 0.35, 0, 100);
-                if (tgt.hp <= 0 || Math.random() < 0.14) this.spawnWoundedNear(tgt.x, tgt.z);
-              }
+              this._startCRSSwing(c, tgt);
             }
           }
         }
@@ -1460,7 +1461,13 @@ export class Simulation {
       }
 
       const ddx = targetX - c.x, ddz = targetZ - c.z, dist = Math.hypot(ddx, ddz);
-      if (dist > 1.2 && spd > 0) {
+      const inSwingWindup = c.swingTarget && !c.swingResolved;
+      if (inSwingWindup) {
+        spd = 0;
+        const stg = c.swingTarget;
+        if (stg && !stg.removed) c.yaw = Math.atan2(stg.x - c.x, stg.z - c.z);
+        c.speed = 0;
+      } else if (dist > 1.2 && spd > 0) {
         const s = Math.min(spd, dist * 2.5);
         const mv = this.world && this.world.moveActor ? this.world.moveActor(c.x, c.z, (ddx / dist) * s * dt, (ddz / dist) * s * dt, 0.33) : this.nav.moveSlide(c.x, c.z, (ddx / dist) * s * dt, (ddz / dist) * s * dt, false);
         // Séparation simple entre CRS pour éviter l'empilement
@@ -1469,33 +1476,21 @@ export class Simulation {
         c.yaw = Math.atan2(ddx, ddz);
       } else {
         c.speed = 0;
-        if (c.state !== 'repli') c.yaw = Math.atan2(ccx - c.x, ccz - c.z);
+        if (!inSwingWindup && c.state !== 'repli') c.yaw = Math.atan2(ccx - c.x, ccz - c.z);
       }
 
-      // Coup de matraque immédiat hors charge si un CRS défensif rejoint Sacha ou un manifestant
-      if (c.state === 'defensive' && c.batonCd <= 0) {
-        let hitA = null, hdA = 2.45;
+      // Coup de matraque télégraphié hors charge : levée visible (0,35 s) puis abattage résolu par _updateCombatContact
+      if (c.state === 'defensive' && c.batonCd <= 0 && !(c.swingTarget && !c.swingResolved)) {
+        let hitA = null, hdA = 2.5;
         for (const a of this.allies) {
           if (a.removed || a.hp <= 0) continue;
           const da = Math.hypot(a.x - c.x, a.z - c.z);
           if (da < hdA) { hdA = da; hitA = a; }
         }
-        if (hitA && (hdA <= distP || this.player.invuln > 0)) {
-          c.batonCd = 1.2;
-          this.audio && this.audio.sfx('matraque', 0.65, hdA);
-          const admg = st.violence > 80 ? 30 : 20;
-          this._damageAlly(hitA, admg, c.x, c.z);
-          st.cortege = clamp(st.cortege - 0.5, 0, 100);
-          if (hitA.hp <= 0 || Math.random() < 0.1) this.spawnWoundedNear(hitA.x, hitA.z);
-        } else if (distP < 2.6 && this.player.invuln <= 0 && !this.player.dodging) {
-          c.batonCd = 1.05;
-          this.audio && this.audio.sfx('matraque', 0.8, distP);
-          const protectedByCrowd = this.allies.filter(a => !a.removed && a.hp > 0 && Math.hypot(a.x - this.player.x, a.z - this.player.z) < 8).length >= 5;
-          const dmgP = Math.round((st.violence > 80 ? 19 : 13) * (protectedByCrowd ? 0.55 : 1));
-          this._damagePlayer(dmgP, c.x, c.z);
-          this.player.invuln = 1.15;
-          this.player.knockVx += (this.player.x - c.x) * 3.2; this.player.knockVz += (this.player.z - c.z) * 3.2;
-        }
+        let victim = null;
+        if (hitA && (hdA <= distP || this.player.invuln > 0)) victim = hitA;
+        else if (distP < 2.7 && this.player.invuln <= 0 && !this.player.dodging) victim = this.player;
+        if (victim) this._startCRSSwing(c, victim);
       }
 
       // CRS touchés par les flammes de bouteilles
@@ -1538,12 +1533,123 @@ export class Simulation {
     if (this.hooks && this.hooks.onGameOver) this.hooks.onGameOver(reason);
   }
 
+  _markHurt(ent, sx, sz, power = 1) {
+    if (!ent) return;
+    const dx = ent.x - sx, dz = ent.z - sz, dd = Math.hypot(dx, dz) || 1;
+    ent.hurtAt = this.time;
+    ent.hurtDirX = dx / dd; ent.hurtDirZ = dz / dd;
+    ent.hurtPower = power;
+  }
+
+  _spawnImpactFX(x, z, kind = 'baton', height = 1.2) {
+    if (!this.fxImpacts) this.fxImpacts = [];
+    this.fxImpacts.push({ x, y: this.groundY(x, z) + height, z, kind, t: this.time });
+    while (this.fxImpacts.length > 18) this.fxImpacts.shift();
+  }
+
+  // Début d'une frappe de matraque annoncée : levée visible de la matraque avant impact
+  _startCRSSwing(c, tgt) {
+    if (!c || !tgt || c.state === 'down' || this.ended) return;
+    if (c.swingTarget && !c.swingResolved) return;
+    c.swingAt = this.time; c.swingDur = 0.72;
+    c.swingTarget = tgt; c.swingResolved = false;
+    c.batonCd = 1.45;
+  }
+
+  // Résolution des coups au moment exact de l'abattage + détection générique des dégâts subis + collisions corporelles
+  _updateCombatContact(dt) {
+    if (this.ended) return;
+    const st = this.state;
+
+    for (const c of this.crs) {
+      if (c._hpSeen === undefined) c._hpSeen = c.hp;
+      else if (c.hp < c._hpSeen - 0.5) {
+        const power = clamp((c._hpSeen - c.hp) / 20, 0.7, 1.6);
+        this._markHurt(c, this.player.x, this.player.z, power);
+        if (c.hp > 0) this._spawnImpactFX(c.x, c.z, 'hit', 1.25);
+      }
+      c._hpSeen = c.hp;
+      if (c.state === 'down' && c.hp <= 0 && c._downT === undefined) c._downT = this.time;
+      if (c.state !== 'down') c._downT = undefined;
+    }
+    for (const a of this.allies) {
+      if (a.removed || a.hp === undefined) continue;
+      if (a._hpSeen === undefined) a._hpSeen = a.hp;
+      else if (a.hp < a._hpSeen - 0.5) {
+        this._markHurt(a, a.hurtDirX !== undefined ? a.x - (a.hurtDirX || 1) : this.player.x, a.z - (a.hurtDirZ || 0), 1);
+      }
+      a._hpSeen = a.hp;
+    }
+
+    for (const c of this.crs) {
+      if (!c.active || c.state === 'down' || !c.swingTarget || c.swingResolved) continue;
+      const el = this.time - (c.swingAt || 0), dur = c.swingDur || 0.72;
+      if (el < dur * 0.68) continue;
+      c.swingResolved = true;
+      const tgt = c.swingTarget;
+      c.swingTarget = null;
+      if (!tgt || this.ended) continue;
+      if (tgt === this.player) {
+        const dp = Math.hypot(this.player.x - c.x, this.player.z - c.z);
+        if (dp < 2.95 && !this.player.dodging && this.player.invuln <= 0) {
+          const protectedByCrowd = this.allies.filter(a => !a.removed && a.hp > 0 && Math.hypot(a.x - this.player.x, a.z - this.player.z) < 8).length >= 5;
+          const dmgP = Math.round((st.violence > 80 ? 19 : 13) * (protectedByCrowd ? 0.55 : 1));
+          this._damagePlayer(dmgP, c.x, c.z);
+          this.player.invuln = 1.15;
+          const kx = (this.player.x - c.x) / Math.max(0.2, dp), kz = (this.player.z - c.z) / Math.max(0.2, dp);
+          this.player.knockVx = (this.player.knockVx || 0) + kx * 4.8; this.player.knockVz = (this.player.knockVz || 0) + kz * 4.8;
+          this.audio && this.audio.sfx('matraque', 0.85, dp);
+        } else {
+          this.audio && this.audio.sfx('radio', 0.12, dp);
+        }
+      } else if (!tgt.removed && tgt.hp > 0) {
+        const da = Math.hypot(tgt.x - c.x, tgt.z - c.z);
+        if (da < 3.05) {
+          const admg = st.violence > 80 ? 30 : 20;
+          this._damageAlly(tgt, admg, c.x, c.z);
+          st.cortege = clamp(st.cortege - 0.4, 0, 100);
+          st.solidarite = clamp(st.solidarite - 0.3, 0, 100);
+          this.audio && this.audio.sfx('matraque', 0.65, da);
+          if (tgt.hp <= 0 || Math.random() < 0.12) this.spawnWoundedNear(tgt.x, tgt.z);
+        }
+      }
+    }
+
+    const p = this.player;
+    const _collide = (A, B, minD, isPlayerA, isPlayerB) => {
+      if (A.state === 'down' || B.state === 'down' || (A.hp !== undefined && A.hp <= 0) || (B.hp !== undefined && B.hp <= 0) || A.removed || B.removed) return;
+      const dx = A.x - B.x, dz = A.z - B.z, d2 = dx * dx + dz * dz;
+      if (d2 >= minD * minD || d2 < 0.0004) return;
+      const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, ov = minD - d;
+      if (isPlayerA) { A.knockVx = (A.knockVx || 0) + nx * ov * 7; A.knockVz = (A.knockVz || 0) + nz * ov * 7; }
+      else { A.x += nx * ov * 0.5; A.z += nz * ov * 0.5; if (!isPlayerB) { A.kx = (A.kx || 0) + nx * ov * 5; A.kz = (A.kz || 0) + nz * ov * 5; } }
+      if (!isPlayerB) { B.kx = (B.kx || 0) - nx * ov * 5; B.kz = (B.kz || 0) - nz * ov * 5; }
+      const speedA = Math.hypot(A.kx || 0, A.kz || 0) + (A.speed || 0), speedB = Math.hypot(B.kx || 0, B.kz || 0) + (B.speed || 0);
+      const rel = Math.max(speedA, speedB);
+      const lastB = Math.max(A.bumpAt || -99, B.bumpAt || -99);
+      if (rel > 2.3 && this.time - lastB > 0.55) {
+        A.bumpAt = this.time; A.bumpDirX = nx; A.bumpDirZ = nz; A.bumpPower = Math.min(1.1, 0.45 + rel * 0.08);
+        B.bumpAt = this.time; B.bumpDirX = -nx; B.bumpDirZ = -nz; B.bumpPower = Math.min(1.1, 0.45 + rel * 0.08);
+        if (rel > 4.2) this._spawnImpactFX((A.x + B.x) / 2, (A.z + B.z) / 2, 'bump', 1.15);
+      }
+    };
+    for (const c of this.crs) {
+      if (!c.active) continue;
+      _collide(p, c, 0.92, true, false);
+      for (const a of this.allies) _collide(a, c, 0.86, false, false);
+    }
+  }
+
   _damagePlayer(dmg, sx, sz) {
     if (this.ended) return;
     const st = this.state;
     const mult = (this.time < (this.crowdShieldUntil || 0)) ? 0.45 : 1;
     st.sante = clamp(st.sante - dmg * mult, 0, 100);
     this._lastDamageAt = this.time;
+    if (dmg >= 4) {
+      this._markHurt(this.player, sx !== undefined ? sx : this.player.x, sz !== undefined ? sz : this.player.z + 1, clamp(dmg / 14, 0.75, 1.5));
+      this._spawnImpactFX(this.player.x, this.player.z, 'baton', 1.25);
+    }
     if (sx !== undefined && sz !== undefined) {
       const dx = this.player.x - sx, dz = this.player.z - sz, dd = Math.hypot(dx, dz) || 1;
       this.player.knockVx = (this.player.knockVx || 0) + (dx / dd) * 3.0;
@@ -1614,9 +1720,11 @@ export class Simulation {
     if (!a || a.removed || a.hp <= 0) return;
     a.hp = Math.max(0, a.hp - dmg);
     a.lastHitAt = this.time;
+    this._markHurt(a, srcX !== undefined ? srcX : a.x - (a.x - this.player.x) * 0.1, srcZ !== undefined ? srcZ : a.z + 1, clamp(dmg / 20, 0.8, 1.5));
+    if (dmg >= 5) this._spawnImpactFX(a.x, a.z, 'baton', 1.2);
     if (srcX !== undefined && srcZ !== undefined) {
       const dx = a.x - srcX, dz = a.z - srcZ, dd = Math.hypot(dx, dz) || 1;
-      a.kx = (a.kx || 0) + (dx / dd) * 4.2; a.kz = (a.kz || 0) + (dz / dd) * 4.2;
+      a.kx = (a.kx || 0) + (dx / dd) * 6.2; a.kz = (a.kz || 0) + (dz / dd) * 6.2;
     }
     if (a.hp <= 0) { a.hp = 0; a.state = 'down'; a.speed = 0; a.anim = 'idle'; }
   }

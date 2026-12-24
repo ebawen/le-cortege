@@ -668,7 +668,19 @@ class GameApp {
     const minY = this.nav.groundY(this.camera.position.x, this.camera.position.z) + 0.45;
     if (this.camera.position.y < minY) this.camera.position.y = minY;
 
-    this.camera.lookAt(ps.x + t.fx * 18, t.ty + 0.2 - this.camPitch * 18, ps.z + t.fz * 18);
+    let shX = 0, shY = 0, shR = 0;
+    const simT = this.sim ? this.sim.time : 0;
+    const hurtT = this.sim && this.sim.player ? (this.sim.player.hurtAt !== undefined ? this.sim.player.hurtAt : -99) : -99;
+    const shakeAge = simT - hurtT;
+    if (shakeAge >= 0 && shakeAge < 0.3 && !(this.sim && this.sim.paused) && !window.__DISABLE_SHAKE) {
+      const amp = Math.exp(-shakeAge * 11);
+      shX = Math.sin(shakeAge * 95) * 0.11 * amp;
+      shY = Math.cos(shakeAge * 121) * 0.09 * amp;
+      shR = Math.sin(shakeAge * 83) * 0.014 * amp;
+    }
+    this.camera.position.x += shX * 0.35; this.camera.position.y += shY * 0.35;
+    this.camera.lookAt(ps.x + t.fx * 18 + shX, t.ty + 0.2 - this.camPitch * 18 + shY, ps.z + t.fz * 18 + shX * 0.6);
+    if (shR) this.camera.rotation.z += shR;
     const targetFov = this.sim.state.maskOn ? BASE_FOV * 0.7 : BASE_FOV;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) { this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 12); this.camera.updateProjectionMatrix(); }
   }

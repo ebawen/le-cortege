@@ -214,10 +214,12 @@ export class CharacterSystem {
     for (let i = 0; i < 6; i++) {
       const spec = i % 2 === 0 ? 'Female_Adult_01.low' : 'Male_Adult_04.low';
       const a = this.spawnActor(spec, TARGET_H, '');
-      a.bodyPivot = new THREE.Group();
-      a.bodyPivot.add(a.av.scene);
-      a.holder.remove(a.av.scene);
-      a.holder.add(a.bodyPivot);
+      if (!a.bodyPivot) {
+        a.bodyPivot = new THREE.Group();
+        a.bodyPivot.position.set(0, 0.92, 0);
+        a.holder.add(a.bodyPivot);
+        a.bodyPivot.add(a.av.scene);
+      }
       a.dress.group.visible = false;
       a.holder.visible = false;
       this.root.add(a.holder);
@@ -307,7 +309,9 @@ export class CharacterSystem {
     av.scene.position.set(0, 0, 0); av.scene.rotation.set(0, 0, 0);
     const s = targetH / t.rawH;
     av.scene.scale.setScalar(s);
-    av.scene.position.y = -t.minY * s;
+    av.scene.rotation.y = 0;
+    const pivotY = 0.92;
+    av.scene.position.y = -t.minY * s - pivotY;
     av.scene.updateMatrixWorld(true);
 
     const gender = spec.startsWith('Female') || spec.startsWith('Business_Female') || spec.startsWith('Police_Female') ? 'f' : 'm';
@@ -322,7 +326,9 @@ export class CharacterSystem {
     }
     const animator = new AvatarAnimator(av, { fade: 0.24, inPlace: true, warnUnmatched: false });
     const holder = new THREE.Group();
-    holder.add(av.scene);
+    const bodyPivot = new THREE.Group();
+    bodyPivot.position.set(0, pivotY, 0);
+    holder.add(bodyPivot); bodyPivot.add(av.scene);
     av.scene.traverse(o => {
       if (o.isSkinnedMesh) {
         o.castShadow = true; o.receiveShadow = true;
@@ -335,18 +341,32 @@ export class CharacterSystem {
     });
     holder.userData.hScale = 1;
     let headBone = null, leftHand = null, rightHand = null;
+    const bones = {};
     av.scene.traverse(o => {
       if (!o.isBone) return;
+      const k = o.name.toLowerCase().replace(/[^a-z0-9]/g, '');
       if (!headBone && /head/i.test(o.name)) headBone = o;
       if (!leftHand && /(bip01_l_hand|left.*hand|_l_hand|l hand)/i.test(o.name)) leftHand = o;
       if (!rightHand && /(bip01_r_hand|right.*hand|_r_hand|r hand)/i.test(o.name)) rightHand = o;
+      if (!bones.neck && k.endsWith('neck')) bones.neck = o;
+      if (!bones.spine && k.endsWith('spine')) bones.spine = o;
+      if (!bones.pelvis && k.endsWith('pelvis')) bones.pelvis = o;
+      if (!bones.rUpArm && k.includes('rupperarm')) bones.rUpArm = o;
+      if (!bones.rForeArm && k.includes('rforearm')) bones.rForeArm = o;
+      if (!bones.lUpArm && k.includes('lupperarm')) bones.lUpArm = o;
+      if (!bones.lForeArm && k.includes('lforearm')) bones.lForeArm = o;
+      if (!bones.rThigh && k.includes('rthigh')) bones.rThigh = o;
+      if (!bones.rCalf && k.includes('rcalf')) bones.rCalf = o;
+      if (!bones.lThigh && k.includes('lthigh')) bones.lThigh = o;
+      if (!bones.lCalf && k.includes('lcalf')) bones.lCalf = o;
     });
+    bones.rHand = rightHand; bones.lHand = leftHand; bones.head = headBone;
     const blob = new THREE.Mesh(this.blobGeo, this.blobMat);
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03;
     holder.add(blob);
     const dress = this._makeCivilDress(holder, dressKind || '');
     const meshes = []; av.scene.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-    const actor = { av, holder, headBone, leftHand, rightHand, animator, animMap: this.animCache[spec], animName: '', dress, gender, h: targetH, _meshes: meshes };
+    const actor = { av, holder, bodyPivot, bones, headBone, leftHand, rightHand, animator, animMap: this.animCache[spec], animName: '', dress, gender, h: targetH, _meshes: meshes, _fallT: 0, _lastDownState: false };
     actor._phase = Math.random();
     return actor;
   }
@@ -421,6 +441,238 @@ export class CharacterSystem {
     this._dummy = new THREE.Object3D();
   }
 
+  // Oriente un os (pointé vers son os enfant) vers une direction MONDE précise — robuste quels que soient les axes locaux Bip01
+  _aimBoneWorld(bone, child, dirWorld) {
+    if (!bone || !child || !dirWorld) return false;
+    bone.updateWorldMatrix(true, true);
+    const p1 = this._aimA || (this._aimA = new THREE.Vector3());
+    const p2 = this._aimB || (this._aimB = new THREE.Vector3());
+    const cur = this._aimC || (this._aimC = new THREE.Vector3());
+    const dir = this._aimD || (this._aimD = new THREE.Vector3());
+    const qD = this._aimQ1 || (this._aimQ1 = new THREE.Quaternion());
+    const qP = this._aimQ2 || (this._aimQ2 = new THREE.Quaternion());
+    const qL = this._aimQ3 || (this._aimQ3 = new THREE.Quaternion());
+    p1.setFromMatrixPosition(bone.matrixWorld);
+    p2.setFromMatrixPosition(child.matrixWorld);
+    cur.subVectors(p2, p1);
+    if (cur.lengthSq() < 1e-8) return false;
+    cur.normalize(); dir.copy(dirWorld).normalize();
+    if (dir.lengthSq() < 1e-8) return false;
+    qD.setFromUnitVectors(cur, dir);
+    if (bone.parent) bone.parent.getWorldQuaternion(qP); else qP.identity();
+    qL.copy(qP).invert().multiply(qD).multiply(qP);
+    bone.quaternion.premultiply(qL);
+    bone.updateMatrixWorld(true);
+    return true;
+  }
+
+  // Réaction physique aux coups (encaissement du torse et de la tête dans le sens opposé au choc) et aux bousculades/collisions
+  _applyReactionPose(slot, ent, now, mult = 1) {
+    const b = slot.bones;
+    if (!b || !slot.bodyPivot) return;
+    const spine = b.spine || slot.av.scene.getObjectByName('Bip01 Spine'), spineChild = b.neck || slot.headBone;
+    const hAge = now - (ent.hurtAt !== undefined ? ent.hurtAt : -99);
+    const bAge = now - (ent.bumpAt !== undefined ? ent.bumpAt : -99);
+    const up = new THREE.Vector3(0, 1, 0);
+    if (hAge >= 0 && hAge < 0.44) {
+      const pw = (ent.hurtPower || 1) * (hAge < 0.09 ? (0.55 + 0.45 * (hAge / 0.09)) : Math.max(0, 1 - (hAge - 0.09) / 0.35));
+      const tilt = Math.min(1.05, 0.58 * pw * mult);
+      const dx = ent.hurtDirX || 0, dz = ent.hurtDirZ || 1;
+      const back = new THREE.Vector3(dx, 0, dz); if (back.lengthSq() < 0.001) back.set(0, 0, -1); back.normalize();
+      const dSpine = up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(back, Math.sin(tilt));
+      if (spine && spineChild) this._aimBoneWorld(spine, spineChild, dSpine);
+      const dHead = up.clone().multiplyScalar(Math.cos(tilt * 1.25)).addScaledVector(back, Math.sin(tilt * 1.25));
+      if (b.neck && slot.headBone) this._aimBoneWorld(b.neck, slot.headBone, dHead);
+      slot.bodyPivot.position.x += back.x * 0.085 * pw; slot.bodyPivot.position.z += back.z * 0.085 * pw;
+    } else if (bAge >= 0 && bAge < 0.34) {
+      const k = bAge < 0.08 ? (bAge / 0.08) : Math.max(0, 1 - (bAge - 0.08) / 0.26);
+      const pw = k * (ent.bumpPower || 0.8) * mult;
+      const tilt = 0.36 * pw;
+      const back = new THREE.Vector3(ent.bumpDirX || 0, 0, ent.bumpDirZ || 0); if (back.lengthSq() < 0.001) back.set(0, 0, -1); back.normalize();
+      const dSpine = up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(back, Math.sin(tilt));
+      if (spine && spineChild) this._aimBoneWorld(spine, spineChild, dSpine);
+      if (b.neck && slot.headBone) {
+        const dHead = up.clone().multiplyScalar(Math.cos(tilt * 1.2)).addScaledVector(back, Math.sin(tilt * 1.2));
+        this._aimBoneWorld(b.neck, slot.headBone, dHead);
+      }
+      slot.bodyPivot.position.x += back.x * 0.05 * pw; slot.bodyPivot.position.z += back.z * 0.05 * pw;
+    }
+  }
+
+  // Geste visible de Sacha quand il écarte un CRS (bras qui s'extensoit vivement en avant)
+  _applyPlayerPushPose(slot, ps, now) {
+    const age = now - (ps.pushAnimAt !== undefined ? ps.pushAnimAt : -99);
+    if (age < 0 || age >= 0.32 || !slot.bones) return;
+    const s = age < 0.07 ? age / 0.07 : Math.max(0, 1 - (age - 0.07) / 0.25);
+    if (s <= 0.01) return;
+    const yaw = slot.holder.rotation.y;
+    const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const up = new THREE.Vector3(0, 1, 0);
+    const b = slot.bones;
+    const dUp = fwd.clone().multiplyScalar(0.55 + 0.4 * s).addScaledVector(up, 0.05 + 0.12 * s).normalize();
+    const dFore = fwd.clone().multiplyScalar(0.92).addScaledVector(up, -0.05 + 0.15 * s).normalize();
+    this._aimBoneWorld(b.rUpArm, b.rForeArm || slot.rightHand, dUp);
+    this._aimBoneWorld(b.rForeArm, slot.rightHand, dFore);
+    if (b.lUpArm) {
+      const lUp = fwd.clone().multiplyScalar(0.35 + 0.4 * s).addScaledVector(up, 0.1).normalize();
+      this._aimBoneWorld(b.lUpArm, b.lForeArm || slot.leftHand, lUp);
+    }
+  }
+
+  // Geste complet de matraque : (0 -> 0.52) levée au-dessus de l'épaule, (0.52 -> 0.64) abattage violent vers la cible, (0.64 -> 1) récupération
+  // Retourne la direction MONDE le long de laquelle la matraque doit pointer
+  _applyCRSSwingPose(slot, c, now) {
+    const b = slot.bones;
+    if (!b || !b.rUpArm || !b.rForeArm || !slot.rightHand) return null;
+    const swingAt = c.swingAt;
+    if (swingAt === undefined || swingAt < -50) return null;
+    const el = now - swingAt, dur = c.swingDur || 0.72;
+    if (el < 0 || el > dur) return null;
+    const u = el / dur;
+    const yaw = c.yaw;
+    const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const up = new THREE.Vector3(0, 1, 0);
+
+    const dRestUp = fwd.clone().multiplyScalar(0.52).addScaledVector(up, 0.18).addScaledVector(right, 0.22).normalize();
+    const dTopUp = up.clone().multiplyScalar(0.90).addScaledVector(right, 0.25).addScaledVector(fwd, -0.32).normalize();
+    const dHitUp = fwd.clone().multiplyScalar(0.92).addScaledVector(right, 0.1).addScaledVector(up, -0.32).normalize();
+
+    const fRestFore = fwd.clone().multiplyScalar(0.75).addScaledVector(up, 0.42).normalize();
+    const fTopFore = up.clone().multiplyScalar(0.72).addScaledVector(fwd, 0.48).addScaledVector(right, -0.12).normalize();
+    const fHitFore = fwd.clone().multiplyScalar(0.96).addScaledVector(up, -0.28).normalize();
+
+    const matTop = up.clone().multiplyScalar(0.90).addScaledVector(fwd, 0.4).normalize();
+    const matHit = fwd.clone().multiplyScalar(0.97).addScaledVector(up, -0.22).normalize();
+    const matOut = new THREE.Vector3();
+
+    if (u < 0.46) {
+      const t = u / 0.46, k = 1 - (1 - t) * (1 - t);
+      this._aimBoneWorld(b.rUpArm, b.rForeArm, dRestUp.clone().lerp(dTopUp, k).normalize());
+      this._aimBoneWorld(b.rForeArm, slot.rightHand, fRestFore.clone().lerp(fTopFore, k).normalize());
+      matOut.copy(up.clone().multiplyScalar(0.62).addScaledVector(fwd, 0.5).normalize()).lerp(matTop, k).normalize();
+    } else if (u < 0.68) {
+      // Matraque tenue au-dessus de l'épaule (0.46..0.52), puis abattage franc et lisible sur 0.52..0.68 (impact exact à u=0.68)
+      const k = u <= 0.52 ? 0 : (u - 0.52) / 0.16;
+      const kk = k * (0.45 + 0.55 * k); // descend dès la 1re frame d'abattage, sans pic tardif à 25 ms
+      this._aimBoneWorld(b.rUpArm, b.rForeArm, dTopUp.clone().lerp(dHitUp, kk).normalize());
+      this._aimBoneWorld(b.rForeArm, slot.rightHand, fTopFore.clone().lerp(fHitFore, kk).normalize());
+      matOut.copy(matTop).lerp(matHit, kk).normalize();
+    } else {
+      const k = (u - 0.68) / 0.32;
+      this._aimBoneWorld(b.rUpArm, b.rForeArm, dHitUp.clone().lerp(dRestUp, k).normalize());
+      this._aimBoneWorld(b.rForeArm, slot.rightHand, fHitFore.clone().lerp(fRestFore, k).normalize());
+      matOut.copy(matHit).lerp(matTop, k).normalize();
+    }
+    slot._lastMatDir = matOut.clone();
+    return matOut;
+  }
+
+  // Vraie chute physique jusqu'au sol : genoux qui lâchent, bascule sur le dos en ~0.78 s avec micro-rebond d'impact,
+  // bassin descendant de 0.92 m à 0.135 m au-dessus du bitume, membres allongés sur le bitume.
+  _applyFallenPose(slot, fallSec, ent) {
+    const bp = slot.bodyPivot;
+    if (!bp) return;
+    const b = slot.bones || {};
+    const T = 0.78;
+    const u = Math.max(0, Math.min(1, fallSec / T));
+    let py, rx;
+    if (u < 0.24) {
+      const k = u / 0.24;
+      py = 0.92 - 0.44 * (0.45 * k + 0.55 * k * k);
+      rx = -0.50 * k;
+    } else {
+      const k = (u - 0.24) / 0.76;
+      const e = Math.min(1, k * k * 1.12);
+      py = 0.48 - (0.48 - 0.135) * e;
+      rx = -0.50 + (-Math.PI / 2 + 0.50) * e;
+      if (k > 0.86) {
+        const rb = (k - 0.86) / 0.14;
+        const bump = Math.sin(rb * Math.PI) * Math.max(0, 1 - rb) * 0.055;
+        rx += bump; py += bump * 0.35;
+      }
+    }
+    if (slot._fallSeed === undefined) slot._fallSeed = ((Math.abs(Math.sin(slot.holder.rotation.y * 12.9898 + (slot.holder.id || 1) * 1.37) * 43758.5453)) % 1);
+    let yawOff = (slot._fallSeed - 0.5) * 0.55;
+    const yaw = slot.holder.rotation.y;
+    if (ent && ent.hurtDirX !== undefined) {
+      const localSide = (ent.hurtDirX * Math.cos(yaw) - ent.hurtDirZ * Math.sin(yaw)) || 0;
+      yawOff = Math.max(-0.65, Math.min(0.65, -localSide * 0.45 + (slot._fallSeed - 0.5) * 0.35));
+    }
+    bp.position.set(0, py, 0);
+    bp.rotation.set(0, 0, 0);
+    bp.rotateX(rx);
+    bp.rotateY(yawOff);
+
+    if (u > 0.55) {
+      const settle = Math.min(1, (u - 0.55) / 0.3);
+      const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const up = new THREE.Vector3(0, 1, 0);
+      const lerpDir = (base, target) => base.clone().lerp(target, settle).normalize();
+      this._aimBoneWorld(b.rUpArm, b.rForeArm, lerpDir(up.clone(), right.clone().multiplyScalar(0.88).addScaledVector(fwd, -0.15).addScaledVector(up, 0.06).normalize()));
+      this._aimBoneWorld(b.rForeArm, slot.rightHand, lerpDir(up.clone(), right.clone().multiplyScalar(0.88).addScaledVector(fwd, 0.22).addScaledVector(up, 0.03).normalize()));
+      this._aimBoneWorld(b.lUpArm, b.lForeArm, lerpDir(up.clone(), right.clone().multiplyScalar(-0.88).addScaledVector(fwd, -0.2).addScaledVector(up, 0.06).normalize()));
+      this._aimBoneWorld(b.lForeArm, slot.leftHand, lerpDir(up.clone(), right.clone().multiplyScalar(-0.88).addScaledVector(fwd, 0.18).addScaledVector(up, 0.03).normalize()));
+      this._aimBoneWorld(b.lThigh, b.lCalf, lerpDir(up.clone(), fwd.clone().multiplyScalar(0.97).addScaledVector(right, -0.18).addScaledVector(up, 0.05).normalize()));
+      this._aimBoneWorld(b.lCalf, b.lCalf && b.lCalf.children[0], lerpDir(up.clone(), fwd.clone().multiplyScalar(0.99).addScaledVector(right, -0.12).addScaledVector(up, 0.02).normalize()));
+      this._aimBoneWorld(b.rThigh, b.rCalf, lerpDir(up.clone(), fwd.clone().multiplyScalar(0.97).addScaledVector(right, 0.2).addScaledVector(up, 0.05).normalize()));
+      this._aimBoneWorld(b.rCalf, b.rCalf && b.rCalf.children[0], lerpDir(up.clone(), fwd.clone().multiplyScalar(0.99).addScaledVector(right, 0.12).addScaledVector(up, 0.02).normalize()));
+    }
+  }
+
+  // Effets d'impact 3D courts et nets (point lumineux de choc + éclats projetés) — pool préalloué
+  _syncImpactFX(sim, dt) {
+    if (!this._fxPool) {
+      this._fxGroup = new THREE.Group();
+      this.root.add(this._fxGroup);
+      this._fxPool = [];
+      const coreGeo = new THREE.IcosahedronGeometry(0.11, 0);
+      const shardGeo = new THREE.TetrahedronGeometry(0.045, 0);
+      const shardDirs = [
+        new THREE.Vector3(1, 0.4, 0.2), new THREE.Vector3(-0.9, 0.6, -0.3), new THREE.Vector3(0.2, 0.9, 0.7),
+        new THREE.Vector3(-0.4, 0.5, 0.9), new THREE.Vector3(0.8, -0.1, -0.6), new THREE.Vector3(-0.7, -0.2, 0.6),
+        new THREE.Vector3(0.1, 1, -0.5),
+      ];
+      for (let i = 0; i < 12; i++) {
+        const g = new THREE.Group(); g.visible = false;
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.95, depthWrite: false });
+        const core = new THREE.Mesh(coreGeo, coreMat); g.add(core);
+        const shards = [];
+        for (const d of shardDirs) {
+          const m = new THREE.Mesh(shardGeo, coreMat);
+          m.userData.dir = d.clone().normalize(); g.add(m); shards.push(m);
+        }
+        this._fxGroup.add(g);
+        this._fxPool.push({ g, core, coreMat, shards });
+      }
+    }
+    const fx = (sim.fxImpacts || []).filter(f => {
+      const age = sim.time - f.t;
+      return age >= -0.05 && age < (f.kind === 'baton' ? 0.26 : 0.32);
+    }).slice(-12);
+    for (let i = 0; i < this._fxPool.length; i++) {
+      const slot = this._fxPool[i];
+      const imp = fx[i];
+      if (!imp) { slot.g.visible = false; continue; }
+      const age = Math.max(0, sim.time - imp.t);
+      const dur = imp.kind === 'baton' ? 0.26 : 0.32;
+      const k = Math.min(1, age / dur);
+      slot.g.visible = true;
+      slot.g.position.set(imp.x, imp.y, imp.z);
+      const isHeavy = imp.kind === 'baton' || imp.kind === 'push';
+      slot.coreMat.color.setHex(isHeavy ? 0xffe08a : 0xd8d8d8);
+      slot.coreMat.opacity = Math.max(0, 0.95 * (1 - k));
+      slot.core.scale.setScalar(Math.max(0.05, (0.9 + Math.sin(k * Math.PI) * 1.1) * (isHeavy ? 1 : 0.6)));
+      for (const sh of slot.shards) {
+        sh.visible = isHeavy;
+        const d = sh.userData.dir;
+        sh.position.set(d.x * (0.12 + k * 0.75), d.y * (0.12 + k * 0.75) - 0.8 * age * age, d.z * (0.12 + k * 0.75));
+        sh.scale.setScalar(Math.max(0.05, 1 - k));
+      }
+    }
+  }
+
   // Synchronise le rendu avec l'état de la simulation.
   sync(sim, dt, camPos, audio, time) {
     const ps = sim.player;
@@ -443,7 +695,13 @@ export class CharacterSystem {
     }
     else if (sim._playerTalkUntil && sim._playerTalkUntil > time) this.setAnim(pa, 'talk', 1);
     else this.setAnim(pa, 'idle', 1);
+    pa.holder.rotation.x = 0; pa.holder.rotation.z = 0;
+    pa.bodyPivot.position.set(0, 0.92, 0); pa.bodyPivot.rotation.set(0, 0, 0);
+    pa._lastDownState = false;
     if (pa.animator.update) pa.animator.update(dt);
+    this._applyReactionPose(pa, ps, time, 1.0);
+    this._applyPlayerPushPose(pa, ps, time);
+    pa.holder.updateMatrixWorld(true);
 
     // Manifestants alliés proches (slots 0..33 mappés sur sim.allies)
     const speakingChar = audio && audio.current ? audio.current.entry.character : '';
@@ -453,23 +711,24 @@ export class CharacterSystem {
       const a = sim.allies[i];
       if (!a || a.removed) { slot.holder.visible = false; continue; }
       slot.holder.visible = true;
+      const isDown = a.state === 'down' || a.hp <= 0;
       slot.holder.position.set(a.x, sim.groundY(a.x, a.z), a.z);
-      slot.holder.rotation.y = a.yaw;
-      if (a.state === 'down' || a.hp <= 0) {
-        // Manifestant à 0 PV : au sol, hors de combat
-        slot.holder.position.y = sim.groundY(a.x, a.z) - 0.45;
-        slot.holder.rotation.x = -0.72;
-      } else {
-        slot.holder.rotation.x = 0;
-      }
+      slot.holder.rotation.set(0, a.yaw, 0);
+      if (isDown && !slot._lastDownState) slot._fallT = 0;
+      slot._lastDownState = isDown;
+      if (!isDown) slot._fallT = 0; else slot._fallT += dt;
       const dpA = sim.dialoguePose && sim.dialoguePose.allies && sim.dialoguePose.allies[i];
-      let baseAnim = (a.state === 'down') ? 'idle' : (a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 0.5 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle'));
-      if (dpA && dpA.until > time && a.speed < 0.65 && a.state !== 'down') {
+      let baseAnim = isDown ? 'idle' : (a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 0.5 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle'));
+      if (dpA && dpA.until > time && a.speed < 0.65 && !isDown) {
         slot.holder.rotation.y = dpA.yaw;
         baseAnim = dpA.anim || 'listen';
       }
-      this.setAnim(slot, baseAnim, a.speed > 0.5 ? Math.max(0.65, Math.min(2.3, a.speed / 3.2)) : 1);
-      slot.animator.update(dt);
+      this.setAnim(slot, baseAnim, isDown ? 0 : (a.speed > 0.5 ? Math.max(0.65, Math.min(2.3, a.speed / 3.2)) : 1));
+      slot.bodyPivot.position.set(0, 0.92, 0); slot.bodyPivot.rotation.set(0, 0, 0);
+      slot.animator.update(isDown ? 0 : dt);
+      if (isDown) this._applyFallenPose(slot, slot._fallT, a);
+      else this._applyReactionPose(slot, a, time, 1.0);
+      slot.holder.updateMatrixWorld(true);
       if (slot.dress.mask) slot.dress.mask.visible = false;
       // Ombres uniquement pour les plus proches (optimisation GPU)
       const near = Math.hypot(a.x - camPos.x, a.z - camPos.z) < 55;
@@ -483,23 +742,28 @@ export class CharacterSystem {
       if (!c || !c.active) { slot.holder.visible = false; continue; }
       slot.holder.visible = true;
       const gy = sim.groundY(c.x, c.z);
+      const isDown = c.state === 'down' || c.hp <= 0;
       slot.holder.position.set(c.x, gy, c.z);
-      slot.holder.rotation.y = c.yaw;
-      if (c.state === 'down') {
-        // CRS neutralisé au sol (assis ou allongé, fatigué)
-        slot.holder.position.y = gy - 0.45;
-        slot.holder.rotation.x = -0.72;
-      } else {
-        slot.holder.rotation.x = 0;
-      }
+      slot.holder.rotation.set(0, c.yaw, 0);
+      if (isDown && !slot._lastDownState) slot._fallT = 0;
+      slot._lastDownState = isDown;
+      if (!isDown) slot._fallT = 0; else slot._fallT += dt;
       const dpC = sim.dialoguePose && sim.dialoguePose.crs && sim.dialoguePose.crs[i];
-      let anim = c.state === 'down' ? 'idle' : c.speed > 0.4 ? 'walk' : 'idle';
-      if (dpC && dpC.until > time && c.speed < 0.6 && c.state !== 'down') {
+      let anim = isDown ? 'idle' : c.speed > 0.4 ? 'walk' : 'idle';
+      if (dpC && dpC.until > time && c.speed < 0.6 && !isDown) {
         slot.holder.rotation.y = dpC.yaw;
         anim = dpC.anim || 'talk';
       }
-      this.setAnim(slot, anim, c.speed > 0.4 ? Math.max(0.6, Math.min(2.4, c.speed / 3.2)) : 1);
-      slot.animator.update(dt);
+      this.setAnim(slot, anim, isDown ? 0 : (c.speed > 0.4 ? Math.max(0.6, Math.min(2.4, c.speed / 3.2)) : 1));
+      slot.bodyPivot.position.set(0, 0.92, 0); slot.bodyPivot.rotation.set(0, 0, 0);
+      slot.animator.update(isDown ? 0 : dt);
+      let matDirWorld = null;
+      if (isDown) this._applyFallenPose(slot, slot._fallT, c);
+      else {
+        this._applyReactionPose(slot, c, time, 1.0);
+        matDirWorld = this._applyCRSSwingPose(slot, c, time);
+      }
+      slot.holder.updateMatrixWorld(true);
       if (slot.headBone && slot.crsProps.helmetGroup) {
         slot.holder.updateMatrixWorld(true);
         const hp = this._hpTmp || (this._hpTmp = new THREE.Vector3());
@@ -515,7 +779,20 @@ export class CharacterSystem {
       if (slot.rightHand) {
         const rp = this._rpTmp || (this._rpTmp = new THREE.Vector3());
         slot.rightHand.getWorldPosition(rp); slot.holder.worldToLocal(rp);
-        slot.crsProps.baton.position.set(rp.x, rp.y + 0.15, rp.z + 0.05);
+        const md = this._mdTmp || (this._mdTmp = new THREE.Vector3());
+        if (matDirWorld) md.copy(matDirWorld);
+        else md.set(Math.sin(c.yaw) * 0.42, 0.85, Math.cos(c.yaw) * 0.42).normalize();
+        const lDir = this._ldTmp || (this._ldTmp = new THREE.Vector3());
+        lDir.copy(md);
+        const wx = rp.x, wy = rp.y, wz = rp.z;
+        const wr = this._wrTmp || (this._wrTmp = new THREE.Vector3(lDir.x, lDir.y, lDir.z));
+        const qHI = this._qHI || (this._qHI = new THREE.Quaternion());
+        slot.holder.getWorldQuaternion(qHI).invert();
+        wr.applyQuaternion(qHI).normalize();
+        slot.crsProps.baton.position.set(rp.x + wr.x * 0.13, rp.y + wr.y * 0.13, rp.z + wr.z * 0.13);
+        const qW = this._qB1 || (this._qB1 = new THREE.Quaternion());
+        qW.setFromUnitVectors(new THREE.Vector3(0, 1, 0), md);
+        slot.crsProps.baton.quaternion.copy(qHI.multiply(qW));
       }
       slot.crsProps.shield.visible = c.state === 'defensive' || c.state === 'charge';
       slot.crsProps.shield.rotation.x = c.state === 'charge' ? 0.15 : 0;
@@ -531,12 +808,16 @@ export class CharacterSystem {
       const w = sim.wounded[i];
       if (!w || w.rescued) { slot.holder.visible = false; continue; }
       slot.holder.visible = true;
-      slot.holder.position.set(w.x, sim.groundY(w.x, w.z) + 0.16, w.z);
-      slot.holder.rotation.y = w.yaw || 0.4;
-      slot.bodyPivot.rotation.x = -Math.PI / 2 + 0.18; // allongé sur le dos
-      this.setAnim(slot, 'idle', 0.5);
-      slot.animator.update(dt);
+      slot.holder.position.set(w.x, sim.groundY(w.x, w.z), w.z);
+      slot.holder.rotation.set(0, w.yaw || 0.4, 0);
+      slot.bodyPivot.position.set(0, 0.92, 0); slot.bodyPivot.rotation.set(0, 0, 0);
+      this.setAnim(slot, 'idle', 0);
+      slot.animator.update(0);
+      this._applyFallenPose(slot, 10, null);
+      slot.holder.updateMatrixWorld(true);
     }
+
+    this._syncImpactFX(sim, dt);
 
     // Synchroniser la visibilité des vêtements skinnés (attachés au squelette mais rendus hors du holder)
     const syncWardrobeVis = (slot) => {
