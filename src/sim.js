@@ -952,7 +952,7 @@ export class Simulation {
         // Quand le choix moral est lié à un blessé (1 ou 5), on fait apparaître concrètement la victime à côté de Sacha
         if (cidIdx === 0 || cidIdx === 4) this.spawnWoundedNear(this.player.x + 4, this.player.z + 4, true);
         if (this.audio) this.audio.speak(ch.audio, { priority: true });
-        this._later(50, () => { this.hooks.onChoiceOpen && this.hooks.onChoiceOpen(ch); });
+        if (this.hooks && this.hooks.onChoiceOpen) { try { this.hooks.onChoiceOpen(ch); } catch (e) {} }
       }
     } else {
       this._finishLevel();

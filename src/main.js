@@ -319,7 +319,7 @@ class GameApp {
   handleEscape() {
     if (this.mapView && this.mapView.openState) { this.toggleMap(false); return; }
     if (this.mode === 'howto') { this.closeHowto(); return; }
-    if (this.ui.isInventoryOpen()) { this.ui.closeInventory(); return; }
+    if (this.ui.isInventoryOpen()) { this.toggleInventory(false); return; }
     if (this.mode === 'play') this.pauseGame();
     else if (this.mode === 'pause') this.resumeGame();
     else if (this.mode === 'options') this.closeOptions(this.ui.prevScreen);
@@ -676,6 +676,8 @@ class GameApp {
     if (this.audio) this.audio.update(dtReal);
     if (this.sim) {
       if (this.mode === 'play') this.sim.update(dtReal);
+      // Garde-fou absolu : aucune decision morale active ne doit rester invisible (gel silencieux)
+      if (this.mode === 'play' && !this.sim.paused && this.sim.pendingChoice && !this.ui.isChoiceOpen()) { this.ui.openChoice(this.sim.pendingChoice); }
       this._updatePlayerMovement(dtReal);
       this._updateCamera(dtReal);
       const dtAnim = Math.min(0.06, dtReal * Math.min(this.sim.timeScale || 1, 2.5));
