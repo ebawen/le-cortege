@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { moveActorCollide, resolveWallCircle } from './collisions.js';
 
@@ -83,10 +84,10 @@ export class World {
       t.anisotropy = 8; res(t);
     }, undefined, () => res(new THREE.Texture())));
     const [stone, stoneN, plaster, plasterN, roof, roofN, roofSlate, pav, horiz, facades, routesRaw, hdri] = await Promise.all([
-      load('stone_ashlar.jpg', true), load('stone_ashlar_normal.jpg', false),
-      load('plaster_bes.jpg', true), load('plaster_bes_normal.jpg', false),
-      load('roof_tiles.jpg', true), load('roof_tiles_normal.jpg', false),
-      load('roof_slate.jpg', true), load('paving_bes.jpg', true),
+      load('pbr/stone_chailluz_diff.webp', true), load('pbr/stone_chailluz_nor.webp', false),
+      load('pbr/plaster_clay_diff.webp', true), load('pbr/plaster_clay_nor.webp', false),
+      load('pbr/slate_roof_diff.webp', true), load('pbr/slate_roof_nor.webp', false),
+      load('pbr/slate_roof_diff.webp', true), load('pbr/cobble_diff.webp', true),
       load('horizon_bes.png', true),
       fetch('data/facades.json').then(r => r.json()).catch(() => ({ wins: [] })),
       fetch('data/routes.json').then(r => r.json()).catch(() => ({})),
@@ -151,10 +152,10 @@ export class World {
     this.stoneUniforms = {
       tStoneP: { value: null }, tStonePN: { value: null },
       tPlasterP: { value: null }, tPlasterPN: { value: null },
-      tRoof: { value: roof }, tRoofSlate: { value: roofSlate },
+      tPlasterGrey: { value: null }, tRoof: { value: roof }, tRoofSlate: { value: roofSlate }, tRoofN: { value: roofN },
     };
     const makeStone = (stoneOnly) => {
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.0 });
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.0 });
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, this.stoneUniforms, { uStoneOnly: { value: stoneOnly ? 1.0 : 0.0 } });
         sh.vertexShader = sh.vertexShader
@@ -162,38 +163,57 @@ export class World {
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTriPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTriN = normalize(mat3(modelMatrix) * objectNormal);');
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            uniform sampler2D tStoneP, tStonePN, tPlasterP, tPlasterPN, tRoof, tRoofSlate;
-            uniform float uStoneOnly; varying vec3 vTriPos; varying vec3 vTriN;`)
+            uniform sampler2D tStoneP, tStonePN, tPlasterP, tPlasterPN, tPlasterGrey, tRoof, tRoofSlate, tRoofN;
+            uniform float uStoneOnly; varying vec3 vTriPos; varying vec3 vTriN;
+            float bVarW = 0.0;`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             vec3 nW = normalize(vTriN);
             float wallM = 1.0 - smoothstep(0.48, 0.7, clamp(nW.y, 0.0, 1.0));
             float wx = smoothstep(0.38, 0.62, abs(nW.x) / max(0.001, abs(nW.x) + abs(nW.z)));
-            vec2 wuv = mix(vTriPos.xy, vTriPos.zy, wx) * 0.52;
-            float bVar = fract(sin(dot(floor(vTriPos.xz / 38.0), vec2(12.9898, 78.233))) * 43758.5453);
-            vec3 stoneC = min(vec3(0.95), texture2D(tStoneP, wuv).rgb * vec3(4.8, 4.45, 3.85));
-            vec3 wallCol = mix(stoneC, stoneC * vec3(0.92, 0.95, 1.02), step(0.5, bVar) * 0.5);
-            vec3 roofCol = mix(texture2D(tRoof, vTriPos.xz * 0.16).rgb, texture2D(tRoofSlate, vTriPos.xz * 0.18).rgb, step(0.64, bVar));
+            vec2 wuv = mix(vTriPos.xy, vTriPos.zy, wx) * 0.36;
+            float bVar = fract(sin(dot(floor(vTriPos.xz / 36.0), vec2(12.9898, 78.233))) * 43758.5453);
+            bVarW = bVar;
+            vec3 stoneC = texture2D(tStoneP, wuv).rgb * vec3(1.10, 1.03, 0.92);
+            vec3 plasA = texture2D(tPlasterP, wuv * 0.72).rgb * vec3(1.08, 1.02, 0.90);
+            vec3 plasB = texture2D(tPlasterGrey, wuv * 0.72).rgb * vec3(1.22, 1.17, 1.07);
+            // 46 % pierre de Chailluz nue, 34 % enduit patiné chaud, 20 % enduit gris clair — façades bisontines variées
+            vec3 wallCol = stoneC;
+            if (uStoneOnly < 0.5) {
+              wallCol = bVar < 0.46 ? stoneC : (bVar < 0.80 ? mix(stoneC * 0.55, plasA, 0.45) : mix(stoneC * 0.55, plasB, 0.45));
+            }
+            float vLum = dot(diffuseColor.rgb, vec3(0.333));
+            wallCol *= (0.86 + 0.28 * clamp(vLum, 0.0, 1.2));
+            // Toitures ardoise/gris bisontin (pas de tuile orange générique) + teinte chaude pour 1 toit sur 5
+            vec2 ruv = vTriPos.xz * 0.42;
+            vec3 r1 = texture2D(tRoofSlate, ruv).rgb;
+            vec3 r2 = texture2D(tRoof, ruv).rgb * vec3(1.14, 1.02, 0.94);
+            vec3 roofCol = mix(r1, r2, step(0.78, bVar));
             diffuseColor.rgb = mix(roofCol, wallCol, wallM);`)
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             float wxN = smoothstep(0.38, 0.62, abs(normal.x) / max(0.001, abs(normal.x) + abs(normal.z)));
-            vec2 wuvN = mix(vTriPos.xy, vTriPos.zy, wxN) * 0.52;
-            vec3 mnW = texture2D(tStonePN, wuvN).xyz * 2.0 - 1.0;
-            vec3 tangPert = mix(vec3(mnW.x, mnW.y, 0.0), vec3(0.0, mnW.y, mnW.x), wxN);
-            normal = normalize(normal + (viewMatrix * vec4(tangPert, 0.0)).xyz * 0.55);`);
+            vec2 wuvN = mix(vTriPos.xy, vTriPos.zy, wxN) * 0.36;
+            vec3 mnS = texture2D(tStonePN, wuvN).xyz * 2.0 - 1.0;
+            vec3 mnP = texture2D(tPlasterPN, wuvN * 0.72).xyz * 2.0 - 1.0;
+            vec3 mnW = mix(mnS, mnP, step(0.62, bVarW));
+            vec3 mnR = texture2D(tRoofN, vTriPos.xz * 0.42).xyz * 2.0 - 1.0;
+            vec3 tangWall = mix(vec3(mnW.x, mnW.y, 0.0), vec3(0.0, mnW.y, mnW.x), wxN);
+            vec3 tangPert = mix(vec3(mnR.x, 0.0, mnR.y), tangWall, wallM);
+            normal = normalize(normal + (viewMatrix * vec4(tangPert, 0.0)).xyz * 0.48);`);
       };
       return m;
     };
 
-    const [cobD, cobN, stD, stN, plD, plN] = await Promise.all([
-      load('cobblePBR_diff.jpg', true), load('cobblePBR_nor.jpg', false),
-      load('stonePBR_diff.jpg', true), load('stonePBR_nor.jpg', false),
-      load('plasterPBR_diff.jpg', true), load('plasterPBR_nor.jpg', false),
+    const [cobD, cobN, stD, stN, plD, plN, plGD] = await Promise.all([
+      load('pbr/cobble_diff.webp', true), load('pbr/cobble_nor.webp', false),
+      load('pbr/stone_chailluz_diff.webp', true), load('pbr/stone_chailluz_nor.webp', false),
+      load('pbr/plaster_clay_diff.webp', true), load('pbr/plaster_clay_nor.webp', false),
+      load('pbr/plaster_grey_diff.webp', true),
     ]);
-    for (const t of [cobD, cobN, stD, stN, plD, plN]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; }
+    for (const t of [cobD, cobN, stD, stN, plD, plN, plGD]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; }
     cobD.minFilter = cobN.minFilter = stD.minFilter = stN.minFilter = plD.minFilter = plN.minFilter = THREE.LinearMipmapLinearFilter;
     this.terrainUniforms.tPav.value = cobD; this.terrainUniforms.tPaveN = { value: cobN };
     this.cobbleUniforms = { tPav: { value: cobD }, tPaveN: { value: cobN } };
-    if (this.stoneUniforms) { this.stoneUniforms.tStoneP.value = stD; this.stoneUniforms.tStonePN.value = stN; this.stoneUniforms.tPlasterP.value = plD; this.stoneUniforms.tPlasterPN.value = plN; }
+    if (this.stoneUniforms) { this.stoneUniforms.tStoneP.value = stD; this.stoneUniforms.tStonePN.value = stN; this.stoneUniforms.tPlasterP.value = plD; this.stoneUniforms.tPlasterPN.value = plN; this.stoneUniforms.tPlasterGrey.value = plGD; }
     const stoneMat = makeStone(false), bridgeMat = makeStone(true);
     horiz.wrapS = THREE.RepeatWrapping; horiz.wrapT = THREE.ClampToEdgeWrapping;
     this.horizonRing = new THREE.Mesh(new THREE.CylinderGeometry(4600, 4600, 920, 96, 1, true),
@@ -202,6 +222,14 @@ export class World {
     this.scene.add(this.horizonRing);
 
     const gltf = await new Promise((res, rej) => new GLTFLoader().load('model/boucle_besancon.glb', res, undefined, rej));
+    try {
+      const kitGltf = await new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('models/city/city_kit.glb', res, undefined, rej));
+      this.kitScene = kitGltf.scene || kitGltf.scenes[0];
+      console.info('[world] city_kit.glb chargé:', this.kitScene.children.map(c => c.name).join(','));
+    } catch (e) {
+      console.warn('[world] city_kit.glb indisponible, repli procédural:', e);
+      this.kitScene = null;
+    }
     const root = gltf.scene || gltf.scenes[0];
     const meshes = [];
     root.traverse(o => { if (o.isMesh) meshes.push(o); });
@@ -226,7 +254,58 @@ export class World {
     this._loadConcreteBarriers();
     this._buildIncidentMarker();
     this._buildPrefectureGrille();
+    this._buildPalmTrees();
     return this;
+  }
+
+  // Récupère les primitives d'un modèle Blender du kit avec leurs matrices locales (inclut KHR_mesh_quantization)
+  _kitParts(name) {
+    if (!this.kitScene) return null;
+    const root = this.kitScene.getObjectByName(name);
+    if (!root) return null;
+    this.kitScene.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const parts = [];
+    this._kitMatCache = this._kitMatCache || new Map();
+    root.traverse((m) => {
+      if (!m.isMesh) return;
+      const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+      const nm = (m.material && m.material.name) || '';
+      let mat = m.material;
+      if (/^Sign/.test(nm) || /Glass/i.test(nm)) {
+        if (!this._kitMatCache.has(nm)) {
+          const c = mat.clone();
+          c.side = THREE.DoubleSide;
+          if (/Glass/i.test(nm)) { c.depthWrite = false; }
+          if (/^Sign/.test(nm)) { c.roughness = 0.55; c.metalness = 0.05; }
+          this._kitMatCache.set(nm, c);
+        }
+        mat = this._kitMatCache.get(nm);
+      }
+      parts.push({ geo: m.geometry, mat, rel, isPaint: nm === 'CarPaintWhite' });
+    });
+    return parts.length ? parts : null;
+  }
+
+  _instParts(parts, mats, paintColors) {
+    if (!parts || !mats.length) return [];
+    const out = [];
+    const tmp = new THREE.Matrix4();
+    for (const p of parts) {
+      const im = new THREE.InstancedMesh(p.geo, p.mat, mats.length);
+      for (let i = 0; i < mats.length; i++) {
+        tmp.multiplyMatrices(mats[i], p.rel);
+        im.setMatrixAt(i, tmp);
+        if (paintColors && p.isPaint) im.setColorAt(i, paintColors[i]);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.castShadow = !/^Sign/.test(p.mat.name || '');
+      im.receiveShadow = true;
+      this.scene.add(im);
+      out.push(im);
+    }
+    return out;
   }
 
   _buildWindowsAndAwnings(facades) {
@@ -374,11 +453,21 @@ export class World {
         pushPlane(doorMatrices, wx + s.fx * 0.025, gyDoor + 1.1, wz + s.fz * 0.025, yaw, 1.04, 2.2);
         doorCol.push(doorPalette[i % doorPalette.length]);
       } else {
-        // Fenêtre rez-de-chaussée (bas à 0.85 m du sol, hauteur 1.45 m)
-        pushPlane(frameMatrices, wx, gyDoor + 1.58, wz, yaw, 1.56, 1.78);
-        pushPlane(glassMatrices, wx + s.fx * 0.065, gyDoor + 1.58, wz + s.fz * 0.065, yaw, 1.30, 1.52);
+        // Devanture commerçante bisontine en volume avec enseigne lisible (remplace la fenêtre RDC plane) tous les 6 emplacements
+        const shopName = (i % 12 === 1) ? 'DevantureBakery' : (i % 12 === 5) ? 'DevantureCafe' : (i % 12 === 9) ? 'DevantureLibrairie' : null;
+        if (shopName && this._kitParts(shopName)) {
+          (this._devMatGroups || (this._devMatGroups = {}))[shopName] = (this._devMatGroups[shopName] || []);
+          d.position.set(s.hx + s.fx * 0.03, gyDoor, s.hz + s.fz * 0.03);
+          d.rotation.set(0, yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+          this._devMatGroups[shopName].push(d.matrix.clone());
+        } else {
+          pushPlane(frameMatrices, wx, gyDoor + 1.58, wz, yaw, 1.56, 1.78);
+          pushPlane(glassMatrices, wx + s.fx * 0.065, gyDoor + 1.58, wz + s.fz * 0.065, yaw, 1.30, 1.52);
+        }
       }
       const levels = [[4.6, 6.6], [7.6, 9.6], [10.6, 12.6]];
+      const balcArr = (this._balconMats || (this._balconMats = []));
+      const gcArr = (this._gcMats || (this._gcMats = []));
       for (const [fy, needH] of levels) {
         if (roofH < needH) continue;
         pushPlane(frameMatrices, wx, gy + fy, wz, yaw, 1.54, 2.12);
@@ -387,6 +476,22 @@ export class World {
         d.position.set(wx + s.fx * 0.06, gy + fy - 0.96, wz + s.fz * 0.06);
         d.rotation.set(0, yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
         appuiMatrices.push(d.matrix.clone());
+        // Balcons filants en pierre blonde avec rambarde fer forgé (1 colonne sur 4) ou garde-corps de fenêtre
+        if (i % 4 === 0) {
+          d.position.set(s.hx + s.fx * 0.02, gy + fy - 1.06, s.hz + s.fz * 0.02);
+          d.rotation.set(0, yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+          balcArr.push(d.matrix.clone());
+        } else if (i % 4 === 2) {
+          d.position.set(s.hx + s.fx * 0.015, gy + fy - 0.95, s.hz + s.fz * 0.015);
+          d.rotation.set(0, yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+          gcArr.push(d.matrix.clone());
+        }
+      }
+      if (i % 6 === 0) {
+        const pcArr = (this._porteMats || (this._porteMats = []));
+        d.position.set(s.hx + s.fx * 0.035, gyDoor, s.hz + s.fz * 0.035);
+        d.rotation.set(0, yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+        pcArr.push(d.matrix.clone());
       }
     }
 
@@ -400,7 +505,7 @@ export class World {
       im.castShadow = false; im.receiveShadow = true;
       this.scene.add(im);
     };
-    const stoneFrameMat = new THREE.MeshStandardMaterial({ color: 0xded3bd, roughness: 0.78 });
+    const stoneFrameMat = new THREE.MeshStandardMaterial({ color: 0xc9bda6, roughness: 0.86 });
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x8199ab, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.3 });
     const doorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
     makeInst(frameWideMatrices, stoneFrameMat);
@@ -428,6 +533,16 @@ export class World {
       this.scene.add(imA);
     }
     console.info('[world] façades sur murs 3D:', facSpots.length, 'portes:', doorMatrices.length, 'fenêtres:', glassMatrices.length);
+    if (this.kitScene) {
+      for (const nm of ['DevantureBakery', 'DevantureCafe', 'DevantureLibrairie']) {
+        const arr = (this._devMatGroups || {})[nm];
+        if (arr && arr.length) this._instParts(this._kitParts(nm), arr);
+      }
+      if (this._balconMats && this._balconMats.length) this._instParts(this._kitParts('BalconFilant'), this._balconMats);
+      if (this._gcMats && this._gcMats.length) this._instParts(this._kitParts('GardeCorps'), this._gcMats);
+      if (this._porteMats && this._porteMats.length) this._instParts(this._kitParts('PorteCochere'), this._porteMats);
+      console.info('[world] relief façade 3D:', 'balcons', (this._balconMats || []).length, 'garde-corps', (this._gcMats || []).length, 'portes cochères', (this._porteMats || []).length);
+    }
   }
 
 
@@ -445,18 +560,28 @@ export class World {
       if (lampSpots.length >= 420) break;
     }
     const d = new THREE.Object3D();
-    const n = Math.max(1, lampSpots.length);
-    const imPole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.068, 4.4, 8), poleMat, n);
-    const imBase = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.7, 8), poleMat, n);
-    const imGlobe = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), globeMat, n);
-    for (let i = 0; i < n; i++) {
-      const [lx, lz] = lampSpots[i] || [0, -500], gy = lampSpots[i] ? this.nav.groundY(lx, lz) : -500;
-      d.position.set(lx, gy + 2.2, lz); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); imPole.setMatrixAt(i, d.matrix);
-      d.position.set(lx, gy + 0.35, lz); d.updateMatrix(); imBase.setMatrixAt(i, d.matrix);
-      d.position.set(lx, gy + 4.48, lz); d.updateMatrix(); imGlobe.setMatrixAt(i, d.matrix);
+    const lampParts = this._kitParts('Prop_StreetLamp');
+    if (lampParts) {
+      const mats = lampSpots.map(([lx, lz]) => {
+        d.position.set(lx, this.nav.groundY(lx, lz), lz);
+        d.rotation.set(0, Math.PI * 0.5, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+        return d.matrix.clone();
+      });
+      this._instParts(lampParts, mats);
+    } else {
+      const n = Math.max(1, lampSpots.length);
+      const imPole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.068, 4.4, 8), poleMat, n);
+      const imBase = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.7, 8), poleMat, n);
+      const imGlobe = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), globeMat, n);
+      for (let i = 0; i < n; i++) {
+        const [lx, lz] = lampSpots[i] || [0, -500], gy = lampSpots[i] ? this.nav.groundY(lx, lz) : -500;
+        d.position.set(lx, gy + 2.2, lz); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); imPole.setMatrixAt(i, d.matrix);
+        d.position.set(lx, gy + 0.35, lz); d.updateMatrix(); imBase.setMatrixAt(i, d.matrix);
+        d.position.set(lx, gy + 4.48, lz); d.updateMatrix(); imGlobe.setMatrixAt(i, d.matrix);
+      }
+      imPole.instanceMatrix.needsUpdate = true; imBase.instanceMatrix.needsUpdate = true; imGlobe.instanceMatrix.needsUpdate = true;
+      this.scene.add(imPole); this.scene.add(imBase); this.scene.add(imGlobe);
     }
-    imPole.instanceMatrix.needsUpdate = true; imBase.instanceMatrix.needsUpdate = true; imGlobe.instanceMatrix.needsUpdate = true;
-    this.scene.add(imPole); this.scene.add(imBase); this.scene.add(imGlobe);
 
     this.binSpots = [];
     for (let i = 3; i < wallSpots.length; i += 6) {
@@ -466,20 +591,46 @@ export class World {
       this.binSpots.push([bx, bz]);
       if (this.binSpots.length >= 260) break;
     }
-    const binGeo = new THREE.CylinderGeometry(0.31, 0.27, 0.92, 10);
-    const lidGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.06, 10);
-    const binMat = new THREE.MeshStandardMaterial({ color: 0x2d5238, roughness: 0.55, metalness: 0.25 });
-    const bn = Math.max(1, this.binSpots.length);
-    const imBin = new THREE.InstancedMesh(binGeo, binMat, bn);
-    const imLid = new THREE.InstancedMesh(lidGeo, new THREE.MeshStandardMaterial({ color: 0x1f3a28, roughness: 0.6 }), bn);
-    for (let i = 0; i < bn; i++) {
-      const [bx, bz] = this.binSpots[i] || [0, -500];
-      const gy = this.binSpots[i] ? this.nav.groundY(bx, bz) : -500;
-      d.position.set(bx, gy + 0.46, bz); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); imBin.setMatrixAt(i, d.matrix);
-      d.position.set(bx, gy + 0.95, bz); d.updateMatrix(); imLid.setMatrixAt(i, d.matrix);
+    const binParts = this._kitParts('CorbeilleFR');
+    if (binParts && this.binSpots.length) {
+      const mats = this.binSpots.map(([bx, bz]) => {
+        d.position.set(bx, this.nav.groundY(bx, bz), bz);
+        d.rotation.set(0, Math.PI, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+        return d.matrix.clone();
+      });
+      this._instParts(binParts, mats);
+    } else {
+      const binGeo = new THREE.CylinderGeometry(0.31, 0.27, 0.92, 10);
+      const lidGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.06, 10);
+      const binMat = new THREE.MeshStandardMaterial({ color: 0x2d5238, roughness: 0.55, metalness: 0.25 });
+      const bn = Math.max(1, this.binSpots.length);
+      const imBin = new THREE.InstancedMesh(binGeo, binMat, bn);
+      const imLid = new THREE.InstancedMesh(lidGeo, new THREE.MeshStandardMaterial({ color: 0x1f3a28, roughness: 0.6 }), bn);
+      for (let i = 0; i < bn; i++) {
+        const [bx, bz] = this.binSpots[i] || [0, -500];
+        const gy = this.binSpots[i] ? this.nav.groundY(bx, bz) : -500;
+        d.position.set(bx, gy + 0.46, bz); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); imBin.setMatrixAt(i, d.matrix);
+        d.position.set(bx, gy + 0.95, bz); d.updateMatrix(); imLid.setMatrixAt(i, d.matrix);
+      }
+      imBin.instanceMatrix.needsUpdate = true; imLid.instanceMatrix.needsUpdate = true;
+      this.scene.add(imBin); this.scene.add(imLid);
     }
-    imBin.instanceMatrix.needsUpdate = true; imLid.instanceMatrix.needsUpdate = true;
-    this.scene.add(imBin); this.scene.add(imLid);
+    // Bancs urbains lattes bois + fonte noir à 0.98 m du mur, orientés vers la rue
+    const benchParts = this._kitParts('BancBisontin');
+    if (benchParts) {
+      const bMats = [];
+      for (let i = 7; i < wallSpots.length && bMats.length < 120; i += 13) {
+        const s = wallSpots[i];
+        const bx = s.hx + s.fx * 1.02, bz = s.hz + s.fz * 1.02;
+        if (!this.nav.isWalkable(bx, bz, false)) continue;
+        // éviter de chevaucher corbeilles ou poteaux trop proches
+        if (this.binSpots.some(([px, pz]) => Math.hypot(px - bx, pz - bz) < 1.4)) continue;
+        d.position.set(bx, this.nav.groundY(bx, bz), bz);
+        d.rotation.set(0, Math.atan2(s.fx, s.fz), 0); d.scale.set(1, 1, 1); d.updateMatrix();
+        bMats.push(d.matrix.clone());
+      }
+      this._instParts(benchParts, bMats);
+    }
   }
 
 
@@ -730,6 +881,33 @@ export class World {
       occ.add(gk);
       spots.push({ x: cx, z: cz, ang, key: i });
       if (spots.length >= 76) break;
+    }
+
+    // Voitures Blender complètes : carrosserie teintée + montants A/B/C peints, pare-brise/lunette fermés, roues, jantes alu, phares/feux
+    const carModels = [
+      { name: 'Car_Hatch', list: spots.filter((_, i) => i % 5 < 2), parts: this._kitParts('Car_Hatch') },
+      { name: 'Car_Estate', list: spots.filter((_, i) => i % 5 >= 2 && i % 5 < 4), parts: this._kitParts('Car_Estate') },
+      { name: 'Car_Van', list: spots.filter((_, i) => i % 5 === 4), parts: this._kitParts('Car_Van') },
+    ];
+    const carCols = [0x343a40, 0xb8bdc3, 0xe3e1dc, 0x1e2c44, 0x5e1d1d, 0x1a1c1f, 0x6e7378, 0x2d4739, 0x8a8d90];
+    this.carObstacles = [];
+    if (this.kitScene && carModels.some(m => m.parts)) {
+      let gIdx = 0;
+      for (const cm of carModels) {
+        const mats = [], colors = [];
+        cm.list.forEach((sp, k) => {
+          const gy = this.nav.groundY(sp.x, sp.z);
+          d.position.set(sp.x, gy, sp.z); d.rotation.set(0, sp.ang, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+          mats.push(d.matrix.clone());
+          const cidx = ((sp.key || k) * 3 + gIdx) % carCols.length;
+          colors.push(new THREE.Color(carCols[cidx]));
+          this.carObstacles.push({ x: sp.x, z: sp.z, hw: 2.24, hl: 0.92, ang: sp.ang });
+        });
+        gIdx++;
+        this._instParts(cm.parts, mats, colors);
+      }
+      console.info('[world] voitures Blender instanciées:', spots.length, 'hatch:', carModels[0].list.length, 'break:', carModels[1].list.length, 'utilitaires:', carModels[2].list.length);
+      return;
     }
 
     const n = Math.max(1, spots.length);
@@ -1062,6 +1240,143 @@ export class World {
       im.sp.material.opacity = Math.max(0, 0.95 - im.t * 2.6);
       if (im.t > 0.45) { this.scene.remove(im.sp); im.sp.material.dispose(); this.impacts.splice(i, 1); }
     }
+
+    this._updatePalmMigration(sim, dt);
+  }
+
+  // Palmiers Phoenix canariensis en pot terre cuite : Pont Battant (niveau 3) + déplacement progressif vers l'hôtel de ville
+  _buildPalmTrees() {
+    if (!this.kitScene) return;
+    const variants = [0, 1, 2].map(v => this._kitParts('Palm_' + v)).filter(Boolean);
+    if (!variants.length) return;
+    this.palmVariants = variants;
+    this._palmRel = variants.map(parts => parts.map(p => p.rel));
+    this._palmBridge = []; // {variant, x, z, yaw, active: true}
+    // Axe du Pont Battant issu de pbBridge.line
+    const ax = -456, az = -515.9, bx = -405.4, bz = -481.1;
+    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+    const ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+    const cand = [];
+    // Candidats symétriques de part et d'autre de l'axe du pont : offset cherché progressivement pour rester sur les bandes praticables
+    const stations = [-25, -16.5, -8, 0, 8, 16.5, 25];
+    for (const s of stations) {
+      for (const sign of [-1, 1]) {
+        let bestPt = null;
+        for (const off of [4.3, 3.7, 3.1, 4.9, 2.6]) {
+          const px = ax + dx * (0.5 + s / L) + nx * off * sign, pz = az + dz * (0.5 + s / L) + nz * off * sign;
+          if (this.nav.isWalkable(px, pz, false)) { bestPt = [px, pz]; break; }
+        }
+        if (bestPt) cand.push(bestPt);
+      }
+    }
+    const chosen = [];
+    for (const [px, pz] of cand) {
+      if (chosen.length >= 14) break;
+      if (!this.nav.isWalkable(px, pz, false)) continue;
+      if (chosen.some(([cx, cz]) => Math.hypot(cx - px, cz - pz) < 4.8)) continue;
+      chosen.push([px, pz]);
+      this._palmBridge.push({ variant: this._palmBridge.length % variants.length, x: px, z: pz, y: this.nav.groundY(px, pz), yaw: Math.atan2(ux, uz) + (this._palmBridge.length * 1.7), active: true });
+    }
+    // Hôtel de ville (-337.5, -17.5) : rangées de pots sur le parvis ouest et sud (praticables)
+    this._palmHotel = [];
+    const hotelCand = [
+      [-362, -30], [-362, -24], [-362, -18], [-362, -12], [-362, -6], [-362, 0],
+      [-357, -35], [-351, -35], [-345, -34], [-339, -33], [-333, -32],
+      [-357, 6], [-351, 6], [-345, 6], [-339, 6], [-333, 5],
+    ];
+    for (const [px, pz] of hotelCand) {
+      if (this._palmHotel.length >= 16) break;
+      if (!this.nav.isWalkable(px, pz, false)) continue;
+      this._palmHotel.push({ variant: this._palmHotel.length % variants.length, x: px, z: pz, y: this.nav.groundY(px, pz), yaw: this._palmHotel.length * 1.1, active: false });
+    }
+    this._palmMovedCount = 0;
+    this._palmDirty = true;
+    // InstancedMesh par (variant, primitive) de taille max du nombre total de slots (pont + mairie)
+    this._palmInstances = variants.map((parts, vi) => {
+      const maxN = 16;
+      return parts.map((p) => {
+        const im = new THREE.InstancedMesh(p.geo, p.mat, maxN);
+        im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
+        im.count = 0;
+        this.scene.add(im);
+        return im;
+      });
+    });
+    this._refreshPalmMatrices();
+  }
+
+  _refreshPalmMatrices() {
+    if (!this._palmInstances) return;
+    const d = new THREE.Object3D();
+    const tmp = new THREE.Matrix4();
+    const counts = [0, 0, 0];
+    const put = (p) => {
+      d.position.set(p.x, p.y, p.z); d.rotation.set(0, p.yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+      const ims = this._palmInstances[p.variant];
+      const idx = counts[p.variant]++;
+      for (let k = 0; k < ims.length; k++) {
+        // retrouver la matrice relative de la primitive correspondante
+        tmp.multiplyMatrices(d.matrix, this._palmRel[p.variant][k]);
+        ims[k].setMatrixAt(idx, tmp);
+      }
+    };
+    if (!this._palmRel) {
+      this._palmRel = [0, 1, 2].map(vi => {
+        const root = this.kitScene.getObjectByName('Palm_' + vi);
+        root.updateMatrixWorld(true);
+        const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+        const arr = [];
+        root.traverse(m => { if (m.isMesh) arr.push(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); });
+        return arr;
+      });
+    }
+    for (const p of this._palmBridge) if (p.active) put(p);
+    for (const p of this._palmHotel) if (p.active) put(p);
+    for (let v = 0; v < 3; v++) {
+      for (const im of this._palmInstances[v]) {
+        im.count = counts[v];
+        im.instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
+
+  _updatePalmMigration(sim, dt) {
+    if (!this._palmBridge || !this._palmInstances) return;
+    const lv = sim.levelNum || sim.level || 0;
+    const totalB = this._palmBridge.length;
+    // Au niveau 3 (Pont Battant) : au départ (phase 0) tous les pots sont sur le pont ; puis la mairie les déplace vers l'hôtel de ville.
+    // Sur les autres niveaux : état canonique initial (pont garni, parvis de l'hôtel vide).
+    let targetBridge = totalB;
+    if (lv === 3) targetBridge = Math.max(2, Math.round(totalB - (sim.phaseIdx || 0) * (totalB / 4.6)));
+    const px = sim.player ? sim.player.x : 0, pz = sim.player ? sim.player.z : 0;
+    let activeB = this._palmBridge.filter(p => p.active).length;
+    let changed = false;
+    const maxMove = Math.min(targetBridge, this._palmHotel.length + (totalB - targetBridge));
+    void maxMove;
+
+    // Trop de pots sur le pont -> en déplacer (uniquement ceux à plus de 42 m du joueur pour éviter toute disparition visible)
+    let guard = 0;
+    while (activeB > targetBridge && guard++ < 40) {
+      const cand = this._palmBridge.find(p => p.active && Math.hypot(p.x - px, p.z - pz) > 42);
+      if (!cand) break;
+      cand.active = false; activeB--; changed = true;
+      const freeH = this._palmHotel.find(h => !h.active);
+      if (freeH) freeH.active = true;
+    }
+    // Trop peu de pots sur le pont -> restaurer (règle d'état idempotente au changement de niveau ou de phase)
+    guard = 0;
+    while (activeB < targetBridge && guard++ < 40) {
+      const freeB = this._palmBridge.find(p => !p.active);
+      if (!freeB) break;
+      freeB.active = true; activeB++; changed = true;
+      const freeToDeact = this._palmHotel.find(h => h.active);
+      if (freeToDeact) freeToDeact.active = false;
+    }
+    // Garantir que l'hôtel de ville est vide hors niveau 3
+    if (lv !== 3) {
+      for (const h of this._palmHotel) if (h.active) { h.active = false; changed = true; }
+    }
+    if (changed) this._refreshPalmMatrices();
   }
 }
 

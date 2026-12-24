@@ -386,8 +386,8 @@ export class Simulation {
         nearest.state = 'defensive'; nearest.calmUntil = this.time + 12;
         st.talkedCRS = true;
         if (this.audio) {
-          this.audio.speakCooldown('crs_03', 32);
-          this._later(3600, () => { if (!this.ended) this.audio.speak('rene_06'); });
+          if (this.audio.startConversation) this.audio.startConversation(['crs_03', 'rene_06'], { sceneId: 'adhoc_crs03_rene06', context: 'crs', adhocIds: ['crs_03', 'rene_06'] });
+          else { this.audio.speak('crs_03'); this._later(3600, () => this.audio.speak('rene_06')); }
         }
         return true;
       }

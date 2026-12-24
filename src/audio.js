@@ -2,8 +2,9 @@
 // Un seul canal vocal physique (<audio>) + file FIFO courte et bornée : deux voix ne peuvent jamais se chevaucher.
 
 const CHANT_ROTATION = [
-  'chanson_on_est_la', 'chanson_la_rue_est_a_nous', 'chanson_on_lache_rien',
-  'chanson_resistance', 'internationale', 'bella_ciao',
+  'audio/music/chanson_on_est_la.mp3',
+  'audio/music/chanson_riviera.mp3',
+  'audio/music/chanson_on_ne_lache_rien.mp3',
 ];
 
 export class AudioManager {
@@ -37,6 +38,14 @@ export class AudioManager {
     this.volumes = { master: 0.9, voice: 1.0, music: 0.8, sfx: 0.85 };
     this.muted = false;
     this.onSubtitle = null;
+    // File dédiée aux conversations A→B entre personnages (enchaînée sur l'événement 'ended' réel)
+    this.convQueue = [];
+    this.convActive = false;
+    this._convSpeaking = false;
+    this._convTimer = null;
+    this._convMeta = null;
+    this.onConvTurn = null;
+    this.onConvEnd = null;
 
     this.voiceEl.addEventListener('ended', () => this._onVoiceEnded());
     this.voiceEl.addEventListener('error', () => this._onVoiceEnded());
@@ -96,6 +105,14 @@ export class AudioManager {
     const isMaster = this._isMasterCue(id);
     const isChoice = /^choice_\d+$/.test(id);
     const priorityCut = (isMaster || isChoice || (opts.priority && (isMaster || isChoice)));
+    if (priorityCut && (this.convActive || this.convQueue.length)) this.stopConversation();
+    if (this.convActive && !priorityCut) {
+      // Une réplique d'ambiance ne peut jamais s'intercaler pendant les 320 ms entre deux locuteurs d'un échange
+      if (this.queue.length < 1 && !this.queue.some(q => q.id === id)) {
+        this.queue.push({ id, label, text, at: performance.now(), char: entry.character || 'narr' });
+      }
+      return entry;
+    }
     const now = performance.now();
     const ch = entry.character || 'narr';
 
@@ -207,7 +224,7 @@ export class AudioManager {
       showSub(); // l'afficher sans délai pour la synchronisation perceptuelle (fichier local immédiat)
       if (p && p.catch) p.catch(() => {
         // Autoplay refusé : on garde le sous-titre lisible la durée de la réplique puis on enchaîne proprement
-        this._watchdog = setTimeout(() => { if (!finished) complete(); }, Math.min(7000, dur * 1000));
+        this._watchdog = setTimeout(() => { if (!finished) complete(); }, Math.min(45000, ((entry.duration || dur || 6) * 1000) + 5000));
       });
     } catch (e) {
       complete();
@@ -215,20 +232,95 @@ export class AudioManager {
   }
 
   _onVoiceEnded() {
-    if (!this.current) { this._voiceBusy = false; this._scheduleNext(0); return; }
+    if (!this.current) {
+      this._voiceBusy = false;
+      if (!this.convActive) this._scheduleNext(0);
+      return;
+    }
+    const endedWasConv = this._convSpeaking;
     this.current = null;
     this._voiceBusy = false;
+    this._convSpeaking = false;
     clearTimeout(this._watchdog);
     try { this.voiceEl.onplaying = null; } catch (e) {}
-    // Respiration de 550 ms entre deux répliques + remise à zéro de la balise partagée
+    if (this.convActive) {
+      // Enchaînement A→B sur la fin réelle du MP3 précédent : courte respiration de réponse (320 ms), jamais 800 ms ni filtre 10 s/personnage
+      if (!this.convQueue.length) {
+        this._finishConversation();
+        this._hideSubtitleSoon();
+        return;
+      }
+      clearTimeout(this._convTimer);
+      this._convTimer = setTimeout(() => {
+        if (!this.convActive) return;
+        if (this.muted || this.current || this._voiceBusy) { this.stopConversation(); return; }
+        const next = this.convQueue.shift();
+        if (!next) { this._finishConversation(); return; }
+        this._playConvEntry(next);
+      }, 320);
+      return;
+    }
+    void endedWasConv;
     this._hideSubtitleSoon();
     this._scheduleNext(800);
+  }
+
+  _playConvEntry(entry) {
+    this._convSpeaking = true;
+    try { this.onConvTurn && this.onConvTurn(entry, this._convMeta); } catch (e) {}
+    this._playNow(entry, entry.speaker || entry.character || '', entry.text || '');
+  }
+
+  _finishConversation() {
+    if (!this.convActive) return;
+    this.convActive = false;
+    this._convSpeaking = false;
+    this.convQueue.length = 0;
+    clearTimeout(this._convTimer);
+    const meta = this._convMeta;
+    this._convMeta = null;
+    try { this.onConvEnd && this.onConvEnd(meta); } catch (e) {}
+    // Nettoyer la file d'ambiance en attente pour ne pas enchaîner sur une réplique isolée déconnectée de l'échange
+    this.queue.length = 0;
+    this._hideSubtitleSoon();
+  }
+
+  // Démarre une conversation multi-locuteurs par IDs présents dans byId. Retourne true si lancée.
+  startConversation(ids, meta = {}) {
+    if (this.muted || this.convActive || !Array.isArray(ids) || !ids.length) return false;
+    // Ne jamais interrompre une narration maîtresse ou un choix en cours
+    if (this.current && this._isMasterCue(this.current.entry.id)) return false;
+    if (this.current && /^choice_\d+$/.test(this.current.entry.id)) return false;
+    const entries = ids.map(id => this.byId.get(id)).filter(Boolean);
+    if (!entries.length) return false;
+    // Abandonner proprement une éventuelle réplique d'ambiance non prioritaire en cours
+    if (this.current || this._voiceBusy) this._stopVoiceHard();
+    this.queue.length = 0;
+    clearTimeout(this._subHideTimer);
+    this.convActive = true;
+    this._convMeta = meta;
+    this.convQueue = entries.slice(1);
+    this._playConvEntry(entries[0]);
+    return true;
+  }
+
+  stopConversation() {
+    const wasActive = this.convActive || this._convSpeaking;
+    const meta = this._convMeta;
+    this.convActive = false;
+    this._convSpeaking = false;
+    this.convQueue.length = 0;
+    clearTimeout(this._convTimer);
+    this._convMeta = null;
+    if (wasActive && this.current) this._stopVoiceHard();
+    if (meta) { try { this.onConvEnd && this.onConvEnd(meta); } catch (e) {} }
+    this._hideSubtitleSoon();
   }
 
   _scheduleNext(delayMs) {
     clearTimeout(this._gapTimer);
     this._gapTimer = setTimeout(() => {
-      if (this.current || this._voiceBusy) return;
+      if (this.current || this._voiceBusy || this.convActive) return;
       const now = performance.now();
       // Nettoyage strict : toute réplique restée plus de 9 s en attente est abandonnée (plus de propos hors contexte)
       while (this.queue.length && now - this.queue[0].at > 9000) this.queue.shift();
@@ -254,8 +346,8 @@ export class AudioManager {
   _hideSubtitleSoon() {
     clearTimeout(this._subHideTimer);
     this._subHideTimer = setTimeout(() => {
-      if (!this.current && !this.queue.length && this.subtitleEl) this.subtitleEl.classList.add('hidden');
-    }, 650);
+      if (!this.current && !this.queue.length && !this.convActive && this.subtitleEl) this.subtitleEl.classList.add('hidden');
+    }, 900);
   }
 
   _stopVoiceHard() {
@@ -266,10 +358,15 @@ export class AudioManager {
     try { el.onplaying = null; el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {}
     this.current = null;
     this._voiceBusy = false;
+    this._convSpeaking = false;
   }
 
   stopAllVoices() {
     this._stopVoiceHard();
+    this.convActive = false;
+    this.convQueue.length = 0;
+    clearTimeout(this._convTimer);
+    this._convMeta = null;
     this.queue.length = 0;
     clearTimeout(this._subHideTimer);
     if (this.subtitleEl) this.subtitleEl.classList.add('hidden');
@@ -277,7 +374,7 @@ export class AudioManager {
 
   // Appelé chaque frame de jeu : ducking fluide des musiques et chants sous les voix parlées
   update(dt) {
-    const activeVoice = !!(this.current || this.queue.length);
+    const activeVoice = !!(this.current || this.queue.length || this.convActive);
     const mScale = this.muted ? 0 : 1;
     const baseMus = (this.chantActive ? 0.11 : 0.21) * this.volumes.music * this.volumes.master;
     const baseChant = 0.34 * this.volumes.music * this.volumes.master;
@@ -343,7 +440,7 @@ export class AudioManager {
   _startChant(forceIndex) {
     if (typeof forceIndex === 'number') this.chantIndex = forceIndex;
     this.chantActive = true;
-    this.chant.src = this.url('audio/music/' + CHANT_ROTATION[this.chantIndex % CHANT_ROTATION.length] + '.mp3');
+    this.chant.src = this.url(CHANT_ROTATION[this.chantIndex % CHANT_ROTATION.length]);
     this.chant.volume = 0.34 * this.volumes.music * this.volumes.master;
     this.chant.play().catch(() => {});
   }
@@ -351,7 +448,7 @@ export class AudioManager {
   _nextChant() {
     if (!this.chantActive) return;
     this.chantIndex = (this.chantIndex + 1) % CHANT_ROTATION.length;
-    this.chant.src = this.url('audio/music/' + CHANT_ROTATION[this.chantIndex] + '.mp3');
+    this.chant.src = this.url(CHANT_ROTATION[this.chantIndex]);
     this.chant.play().catch(() => {});
   }
 

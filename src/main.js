@@ -4,6 +4,7 @@ import { AudioManager } from './audio.js';
 import { World } from './world.js';
 import { CharacterSystem, TARGET_H } from './characters.js';
 import { Simulation, PROJ_TYPES, CHOICES_DATA } from './sim.js';
+import { LiveDialogueDirector } from './live_dialogues.js';
 import { UIManager } from './ui.js';
 import { setupTouchControls } from './touch.js';
 
@@ -100,6 +101,8 @@ class GameApp {
     });
 
     this.sim = new Simulation({ nav: this.nav, data: this.audio.data, routes, audio: this.audio, world: this.world });
+    this.liveDialogues = new LiveDialogueDirector(this.sim, this.audio);
+    this.liveDialogues.load('').catch((e) => console.warn('[live-dialogues] init:', e));
     this.sim.hooks.onLevelComplete = (n) => this.onLevelComplete(n);
     this.sim.hooks.onGameOver = (why) => this.onGameOver(why);
     this.sim.hooks.onChoiceOpen = (ch) => this.onChoiceOpen(ch);
@@ -556,6 +559,7 @@ class GameApp {
       this._updatePlayerMovement(dtReal);
       this._updateCamera(dtReal);
       const dtAnim = Math.min(0.06, dtReal * Math.min(this.sim.timeScale || 1, 2.5));
+      if (this.liveDialogues && this.mode === 'play') this.liveDialogues.update(dtAnim, this.sim.time);
       this.chars.sync(this.sim, dtAnim, this.camera.position, this.audio, this.sim.time);
       this.world.sync(this.sim, dtReal, this.camera);
       if (this.mode === 'play' || this.mode === 'pause') this.ui.updateHUD(this.sim, this.camera, this.camYaw);

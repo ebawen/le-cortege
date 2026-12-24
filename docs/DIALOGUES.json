@@ -710,6 +710,814 @@
       "audio": "audio/voices/narr_checkpoint.mp3",
       "duration": 4.0,
       "context": "Passage d’une phase d’objectif validée."
+    },
+    {
+      "id": "palm_01_1",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "T'as vu les palmiers, là ? Posés dans leurs pots sur le Pont Battant, comme si on était à Nice !",
+      "audio": "audio/voices_live/palm_01_1.mp3",
+      "duration": 4.948
+    },
+    {
+      "id": "palm_01_2",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Deux cent cinquante mille balles, qu'on nous dit. Deux cent cinquante mille balles de budget municipal pour des plantes vertes !",
+      "audio": "audio/voices_live/palm_01_2.mp3",
+      "duration": 5.359
+    },
+    {
+      "id": "palm_01_3",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Et quand tu rentres en vélo sur le quai, y a plus personne qui s'arrête au niveau du fleuve. C'est du décor, que des palmiers !",
+      "audio": "audio/voices_live/palm_01_3.mp3",
+      "duration": 6.56
+    },
+    {
+      "id": "palm_02_1",
+      "character": "marchand",
+      "speaker": "Un commerçant",
+      "text": "Cypriani a dit qu'ils voulaient donner une image de « French Riviera » à Besançon. Je te jure, je l'ai entendu à la radio.",
+      "audio": "audio/voices_live/palm_02_1.mp3",
+      "duration": 7.2
+    },
+    {
+      "id": "palm_02_2",
+      "character": "riverain",
+      "speaker": "Un habitant du quartier",
+      "text": "La French Riviera, ici ? On est au bord du Doubs, il gèle en novembre, et on met des palmiers ! Il y a jamais eu de mer à Besançon.",
+      "audio": "audio/voices_live/palm_02_2.mp3",
+      "duration": 8.421
+    },
+    {
+      "id": "palm_02_3",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "C'est exactement pour ça que la banderole « On lâche rien » est restée scotchée sur un palmier pendant six jours, personne l'a enlevée !",
+      "audio": "audio/voices_live/palm_02_3.mp3",
+      "duration": 7.34
+    },
+    {
+      "id": "palm_03_1",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Le 13 juin, Benoît Cypriani est passé sur le pont à vélo. Il a grimpé sur le muret, il a collé son slogan sur le palmier.",
+      "audio": "audio/voices_live/palm_03_1.mp3",
+      "duration": 7.534
+    },
+    {
+      "id": "palm_03_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Et la police l'a emmené en voiture pour « vérification d'identité ». Pour un autocollant sur un pot de fleurs, sérieux ?",
+      "audio": "audio/voices_live/palm_03_2.mp3",
+      "duration": 7.01
+    },
+    {
+      "id": "palm_03_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Une vérification d'identité qui tourne en garde à vue médiatique, puis en plainte de la ville contre lui. On marche sur la tête.",
+      "audio": "audio/voices_live/palm_03_3.mp3",
+      "duration": 8.48
+    },
+    {
+      "id": "palm_03_4",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Résultat : tout le monde parle de lui et de ses palmiers. La mairie a réussi son effet Streisand, version Riviera.",
+      "audio": "audio/voices_live/palm_03_4.mp3",
+      "duration": 10.16
+    },
+    {
+      "id": "palm_04_1",
+      "character": "riverain",
+      "speaker": "Un habitant du quartier",
+      "text": "Tu savais que la Ville de Besançon a porté plainte contre Cypriani ? Contre un mec tout seul avec un sticker !",
+      "audio": "audio/voices_live/palm_04_1.mp3",
+      "duration": 6.653
+    },
+    {
+      "id": "palm_04_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Plainte pour dégradation de biens publics… alors que le pot est resté indemne et qu'ils ont déplacé la manif sur sa tête.",
+      "audio": "audio/voices_live/palm_04_2.mp3",
+      "duration": 7.093
+    },
+    {
+      "id": "palm_04_3",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "L'avocat a plaidé la liberté d'expression, et le tribunal l'a relaxé. Le maire aurait mieux fait de laisser tomber.",
+      "audio": "audio/voices_live/palm_04_3.mp3",
+      "duration": 6.524
+    },
+    {
+      "id": "palm_05_1",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Si ces palmiers en pot sont le symbole de la dépense, on va faire mieux que de les laisser sur le pont : on les déplace devant l'hôtel de ville !",
+      "audio": "audio/voices_live/palm_05_1.mp3",
+      "duration": 6.48
+    },
+    {
+      "id": "palm_05_2",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Bougez le pot de droite, je prends le gauche ! Attention à la terre, il est lourd le bougre.",
+      "audio": "audio/voices_live/palm_05_2.mp3",
+      "duration": 4.8
+    },
+    {
+      "id": "palm_05_3",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "On y va… un, deux, trois ! Pose-le droit, là, devant la porte de l'hôtel de ville. Comme ça Fagaut les arroses tous les matins.",
+      "audio": "audio/voices_live/palm_05_3.mp3",
+      "duration": 8.0
+    },
+    {
+      "id": "palm_05_4",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Et on remet la banderole « French Riviera » bien en face. Pour que personne oublie qui paie l'arrosage.",
+      "audio": "audio/voices_live/palm_05_4.mp3",
+      "duration": 5.52
+    },
+    {
+      "id": "palm_06_1",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Le retrait des palmiers annoncé début juillet, il tient sa promesse ou pas ?",
+      "audio": "audio/voices_live/palm_06_1.mp3",
+      "duration": 4.371
+    },
+    {
+      "id": "palm_06_2",
+      "character": "marchand",
+      "speaker": "Un commerçant",
+      "text": "Il a dit qu'on reverrait les palmiers l'année prochaine. Tant qu'ils tiennent debout dans leur pot, ils font de la pub au maire.",
+      "audio": "audio/voices_live/palm_06_2.mp3",
+      "duration": 5.92
+    },
+    {
+      "id": "palm_06_3",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "À Besançon, on plante pas des palmiers, on plante des dépenses. Tiens, voilà le proverbe bisontin.",
+      "audio": "audio/voices_live/palm_06_3.mp3",
+      "duration": 5.67
+    },
+    {
+      "id": "palm_07_1",
+      "character": "riverain",
+      "speaker": "Un habitant du quartier",
+      "text": "Ils les ont retirés, tu as vu ? Fin juin, début juillet, ils ont vidé le Pont Battant de ses pots.",
+      "audio": "audio/voices_live/palm_07_1.mp3",
+      "duration": 6.147
+    },
+    {
+      "id": "palm_07_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Ouais, parce que la plupart des palmiers en pot finissent par crever en hiver ici, et le coût d'entretien a fini par lui revenir en pleine figure.",
+      "audio": "audio/voices_live/palm_07_2.mp3",
+      "duration": 7.67
+    },
+    {
+      "id": "palm_07_3",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "C'est pas que les arbres qui comptent. C'est qui décide de l'argent public, et qui ose poser la question sur le pont sans se faire embarquer.",
+      "audio": "audio/voices_live/palm_07_3.mp3",
+      "duration": 10.08
+    },
+    {
+      "id": "palm_08_1",
+      "character": "riverain",
+      "speaker": "Un habitant du quartier",
+      "text": "Dans la Boucle, on a déjà les platanes des quais et les arbres du parc Chamars. À quoi bon acheter des palmiers du bout du monde ?",
+      "audio": "audio/voices_live/palm_08_1.mp3",
+      "duration": 7.747
+    },
+    {
+      "id": "palm_08_2",
+      "character": "marchand",
+      "speaker": "Un commerçant",
+      "text": "Et ils prennent la place sur les trottoirs étroits du Battant. Les poussettes et les vélos, ça passe plus.",
+      "audio": "audio/voices_live/palm_08_2.mp3",
+      "duration": 5.92
+    },
+    {
+      "id": "palm_08_3",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Une seule photo de nous avec nos slogans devant les pots, et ils ont perdu la bataille des images.",
+      "audio": "audio/voices_live/palm_08_3.mp3",
+      "duration": 4.56
+    },
+    {
+      "id": "marche_01_1",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "On avance trop vite devant, les gars du milieu sont à cent mètres ! On se regroupe aux quais.",
+      "audio": "audio/voices_live/marche_01_1.mp3",
+      "duration": 4.124
+    },
+    {
+      "id": "marche_01_2",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Laissez passer les poussettes et les gens à pied ! Le cortège n'est pas une course de fond.",
+      "audio": "audio/voices_live/marche_01_2.mp3",
+      "duration": 4.039
+    },
+    {
+      "id": "marche_01_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Tiens le rythme, écoute la bande-son et les slogans. Quand on scande ensemble, on marche ensemble.",
+      "audio": "audio/voices_live/marche_01_3.mp3",
+      "duration": 6.72
+    },
+    {
+      "id": "marche_01_4",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Reinforcement à droite, on remonte le flux ! On tient la chaîne humaine, personne ne se fait couper du groupe.",
+      "audio": "audio/voices_live/marche_01_4.mp3",
+      "duration": 5.2
+    },
+    {
+      "id": "marche_02_1",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Berthelot propose de nous recevoir en salle de conseil à huis clos, juste trois représentants. Et le cortège, il en fait quoi ?",
+      "audio": "audio/voices_live/marche_02_1.mp3",
+      "duration": 6.524
+    },
+    {
+      "id": "marche_02_2",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "On envoie deux porte-parole, pas pour signer quoi que ce soit, pour poser nos exigences. Le reste du cortège reste visible dehors.",
+      "audio": "audio/voices_live/marche_02_2.mp3",
+      "duration": 11.84
+    },
+    {
+      "id": "marche_02_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Bien vu. La dernière fois qu'on a envoyé trois personnes en salle, elles en sont sorties avec un communiqué qu'elles n'avaient pas écrit.",
+      "audio": "audio/voices_live/marche_02_3.mp3",
+      "duration": 6.88
+    },
+    {
+      "id": "marche_02_4",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Alors accord pour entendre Camille, mais pas de clôture de parcours tant qu'il n'y a rien de signé noir sur blanc.",
+      "audio": "audio/voices_live/marche_02_4.mp3",
+      "duration": 6.021
+    },
+    {
+      "id": "marche_03_1",
+      "character": "marchand",
+      "speaker": "Un commerçant",
+      "text": "Vous êtes sympas, mais si ça casse mes vitrines, je ferme boutique et je ne rouvre pas demain !",
+      "audio": "audio/voices_live/marche_03_1.mp3",
+      "duration": 4.88
+    },
+    {
+      "id": "marche_03_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "On n'est pas là pour casser les petits commerçants. Les banques et les agences d'intérim, peut-être. Pas votre boulangerie.",
+      "audio": "audio/voices_live/marche_03_2.mp3",
+      "duration": 5.361
+    },
+    {
+      "id": "marche_03_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "On dissuade les casses, on protège les devantures. Et on veut que les médias montrent ça au lieu de chercher trois poubelles qui brûlent.",
+      "audio": "audio/voices_live/marche_03_3.mp3",
+      "duration": 7.12
+    },
+    {
+      "id": "marche_04_1",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "La tête du cortège remonte par les Remparts, ça coince au niveau des barrières. On passe par les Ponts Jumeaux ?",
+      "audio": "audio/voices_live/marche_04_1.mp3",
+      "duration": 5.361
+    },
+    {
+      "id": "marche_04_2",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Les Ponts Jumeaux sont plus larges, mais il y a un cordon de CRS qui remonte de la rive gauche. Éclaireur va vérifier.",
+      "audio": "audio/voices_live/marche_04_2.mp3",
+      "duration": 10.0
+    },
+    {
+      "id": "marche_04_3",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Éclaireur ici, passage libre côté quai mais un fourgon bloque la montée du pont. On contourne par les ruelles du Battant.",
+      "audio": "audio/voices_live/marche_04_3.mp3",
+      "duration": 7.093
+    },
+    {
+      "id": "marche_05_1",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Trois heures qu'on marche, j'ai les jambes en coton… mais on arrive à l'hôtel de ville.",
+      "audio": "audio/voices_live/marche_05_1.mp3",
+      "duration": 4.66
+    },
+    {
+      "id": "marche_05_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Tiens, bois un coup. Tu penses à ceux qui sont restés sur le canapé en nous traitant de casseurs, t'as pas le droit de t'arrêter maintenant.",
+      "audio": "audio/voices_live/marche_05_2.mp3",
+      "duration": 5.196
+    },
+    {
+      "id": "marche_05_3",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "On est là, on est là, même si le maire ne veut pas ! Allez, la dernière ligne droite, tous derrière la bannière !",
+      "audio": "audio/voices_live/marche_05_3.mp3",
+      "duration": 6.4
+    },
+    {
+      "id": "marche_06_1",
+      "character": "riverain",
+      "speaker": "Un habitant du quartier",
+      "text": "Moi je suis descendu de chez moi parce que mon fils a eu une amende de contravention pour rien, et que plus personne ne dit rien.",
+      "audio": "audio/voices_live/marche_06_1.mp3",
+      "duration": 7.495
+    },
+    {
+      "id": "marche_06_2",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "C'est ça le problème : tant qu'ils pensent que tout le monde dort, ils peuvent tout décider sans consulter.",
+      "audio": "audio/voices_live/marche_06_2.mp3",
+      "duration": 5.126
+    },
+    {
+      "id": "marche_06_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Une manif, ça sert à faire de la politique là où elle manque : dans la rue, sous les fenêtres de ceux qui décident.",
+      "audio": "audio/voices_live/marche_06_3.mp3",
+      "duration": 5.76
+    },
+    {
+      "id": "crs_01_1",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Le cordon de CRS bloque toute la rue, ils ont sorti les boucliers… On s'écarte un peu.",
+      "audio": "audio/voices_live/crs_01_1.mp3",
+      "duration": 4.893
+    },
+    {
+      "id": "crs_01_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Doucement, personne ne court ! C'est quand on stresse et qu'on serre les rangs d'un coup qu'ils chargent.",
+      "audio": "audio/voices_live/crs_01_2.mp3",
+      "duration": 4.371
+    },
+    {
+      "id": "crs_01_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "On lève les mains ouvertes pour montrer qu'on n'est pas armés. On chante, on reste debout, on avance pas sur leurs casques.",
+      "audio": "audio/voices_live/crs_01_3.mp3",
+      "duration": 7.28
+    },
+    {
+      "id": "crs_01_4",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Rétrogradez de deux mètres sur la gauche, là il y a un passage dégagé entre les barrières. On passe par là.",
+      "audio": "audio/voices_live/crs_01_4.mp3",
+      "duration": 7.92
+    },
+    {
+      "id": "crs_02_1",
+      "character": "crsRadio",
+      "speaker": "CRS (radio)",
+      "text": "Équipe deux à gauche, maintenez la ligne de barrières. Pas d'avancée tant que la consigne ne change pas.",
+      "audio": "audio/voices_live/crs_02_1.mp3",
+      "duration": 4.48
+    },
+    {
+      "id": "crs_02_2",
+      "character": "crs",
+      "speaker": "CRS",
+      "text": "Bien reçu. Le cortège s'arrête à quinze mètres, ils chantent. On attend le calme avant de remonter le dispositif.",
+      "audio": "audio/voices_live/crs_02_2.mp3",
+      "duration": 5.6
+    },
+    {
+      "id": "crs_03_1",
+      "character": "crs",
+      "speaker": "CRS",
+      "text": "Ils poussent à l'extrémité du pont, les gars. On soudouche la prise de la barrière et on remet la ligne.",
+      "audio": "audio/voices_live/crs_03_1.mp3",
+      "duration": 5.44
+    },
+    {
+      "id": "crs_03_2",
+      "character": "crsRadio",
+      "speaker": "CRS (radio)",
+      "text": "Conserver le cordon. Garder les distances, ne pas s'isoler devant la banderole.",
+      "audio": "audio/voices_live/crs_03_2.mp3",
+      "duration": 4.56
+    },
+    {
+      "id": "crs_04_1",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Ils ont des casques, des boucliers, des grenades… Et nous on a des pancartes en carton.",
+      "audio": "audio/voices_live/crs_04_1.mp3",
+      "duration": 4.72
+    },
+    {
+      "id": "crs_04_2",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "C'est justement pour ça qu'il faut pas les toucher. Dès qu'un seul les touche, ils ont le prétexte qu'ils attendent.",
+      "audio": "audio/voices_live/crs_04_2.mp3",
+      "duration": 5.437
+    },
+    {
+      "id": "crs_04_3",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Regardez les visières. Gardez les distances, serrez pas les copains devant. Leur chef nous observe.",
+      "audio": "audio/voices_live/crs_04_3.mp3",
+      "duration": 6.64
+    },
+    {
+      "id": "crs_05_1",
+      "character": "crsRadio",
+      "speaker": "CRS (radio)",
+      "text": "Appel du PC central, mesure de maintien du périmètre. Tenir la position au niveau du rond-point.",
+      "audio": "audio/voices_live/crs_05_1.mp3",
+      "duration": 4.96
+    },
+    {
+      "id": "crs_05_2",
+      "character": "crs",
+      "speaker": "CRS",
+      "text": "On tient la position. Dites au PC que la foule est dense mais qu'on gère sans mouvement d'humeur.",
+      "audio": "audio/voices_live/crs_05_2.mp3",
+      "duration": 4.8
+    },
+    {
+      "id": "gaz_01_1",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Gaz, gaz ! Ça brûle les yeux, baisse la tête et sors par le côté, cours pas tout droit !",
+      "audio": "audio/voices_live/gaz_01_1.mp3",
+      "duration": 5.113
+    },
+    {
+      "id": "gaz_01_2",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Donne-moi ton masque ou mets ton t-shirt sur ta bouche ! Ne frotte surtout pas tes yeux avec tes mains !",
+      "audio": "audio/voices_live/gaz_01_2.mp3",
+      "duration": 5.359
+    },
+    {
+      "id": "gaz_01_3",
+      "character": "riverain",
+      "speaker": "Un habitant du quartier",
+      "text": "Couvrez-vous le visage et marchez vite, l'œil sèche au bout d'une minute si vous respirez pas la fumée !",
+      "audio": "audio/voices_live/gaz_01_3.mp3",
+      "duration": 5.895
+    },
+    {
+      "id": "gaz_01_4",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Qui a de l'eau ? Donnez de l'eau à la fille au gilet jaune, elle voit plus rien ! On la sort ensemble !",
+      "audio": "audio/voices_live/gaz_01_4.mp3",
+      "duration": 4.56
+    },
+    {
+      "id": "gaz_02_1",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Tiens-toi à mon bras, je te guide. Ne lâche pas ma main et ouvre les yeux doucement une fois à l'abri.",
+      "audio": "audio/voices_live/gaz_02_1.mp3",
+      "duration": 5.903
+    },
+    {
+      "id": "gaz_02_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Ça va, ça picote moins… On est tous sortis du nuage ? Tu vois quelqu'un qui manque ?",
+      "audio": "audio/voices_live/gaz_02_2.mp3",
+      "duration": 5.113
+    },
+    {
+      "id": "gaz_02_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "On a perdu le contact avec le milieu du cortège. On s'arrête deux minutes ici, le temps que tout le monde nous rejoigne.",
+      "audio": "audio/voices_live/gaz_02_3.mp3",
+      "duration": 6.16
+    },
+    {
+      "id": "gaz_03_1",
+      "character": "marchand",
+      "speaker": "Un commerçant",
+      "text": "La fumée rentre par ma porte, je dois fermer le magasin ! Vous allez m'asphyxier mes clients aussi !",
+      "audio": "audio/voices_live/gaz_03_1.mp3",
+      "duration": 5.44
+    },
+    {
+      "id": "gaz_03_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Désolé, on remonte par l'autre trottoir ! Personne veut vous nuire, on passe par derrière.",
+      "audio": "audio/voices_live/gaz_03_2.mp3",
+      "duration": 5.031
+    },
+    {
+      "id": "gaz_03_3",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "C'est la deuxième salve depuis les barrières. On garde la direction de l'hôtel de ville mais on évite la ruelle étroite.",
+      "audio": "audio/voices_live/gaz_03_3.mp3",
+      "duration": 6.524
+    },
+    {
+      "id": "blesse_01_1",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "À terre ! Il y a quelqu'un à terre près des barrières, qui appelle les secours ?",
+      "audio": "audio/voices_live/blesse_01_1.mp3",
+      "duration": 3.794
+    },
+    {
+      "id": "blesse_01_2",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Bouge pas ! Couvre-le avec ta veste, on l'entoure de trois personnes et on dégage l'espace autour de lui.",
+      "audio": "audio/voices_live/blesse_01_2.mp3",
+      "duration": 4.816
+    },
+    {
+      "id": "blesse_01_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Libérez le passage aux soigneurs ! Les secouristes arrivent par la droite, ouvrez la chaîne humaine !",
+      "audio": "audio/voices_live/blesse_01_3.mp3",
+      "duration": 4.32
+    },
+    {
+      "id": "blesse_01_4",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "On ralentit tout le cortège ici. Personne passe par-dessus lui, on le protège et on avance doucement après.",
+      "audio": "audio/voices_live/blesse_01_4.mp3",
+      "duration": 7.04
+    },
+    {
+      "id": "blesse_02_1",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "T'es conscient ? Respire, c'est bon, on est avec toi. Dites au cortège de s'écarter, il a besoin d'air.",
+      "audio": "audio/voices_live/blesse_02_1.mp3",
+      "duration": 6.913
+    },
+    {
+      "id": "blesse_02_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "J'ai le kit de premiers soins dans mon sac. Gardez les téléphones un peu reculés, on fait de la place.",
+      "audio": "audio/voices_live/blesse_02_2.mp3",
+      "duration": 5.608
+    },
+    {
+      "id": "blesse_02_3",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Le cortège s'arrête cinq minutes. C'est ça la solidarité : on ne laisse personne derrière.",
+      "audio": "audio/voices_live/blesse_02_3.mp3",
+      "duration": 8.08
+    },
+    {
+      "id": "ville_01_1",
+      "character": "riverain",
+      "speaker": "Un habitant du quartier",
+      "text": "J'habite juste au-dessus du pont. D'un côté ils mettent des pots de fleurs à deux cent mille euros, de l'autre le gymnase de quartier n'a plus de toit.",
+      "audio": "audio/voices_live/ville_01_1.mp3",
+      "duration": 8.168
+    },
+    {
+      "id": "ville_01_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Et quand tu écris à la mairie, on te répond que le dossier est « en cours d'étude » depuis trois ans.",
+      "audio": "audio/voices_live/ville_01_2.mp3",
+      "duration": 5.608
+    },
+    {
+      "id": "ville_01_3",
+      "character": "marchand",
+      "speaker": "Un commerçant",
+      "text": "Moi ce que je vois, c'est les touristes qui photographient les palmiers en se demandant ce qu'ils font à Besançon.",
+      "audio": "audio/voices_live/ville_01_3.mp3",
+      "duration": 4.48
+    },
+    {
+      "id": "ville_02_1",
+      "character": "riveraine",
+      "speaker": "Une voisine",
+      "text": "Vous pouvez pas imaginer le bruit quand le cortège est passé sous ma fenêtre, mon chien a failli sauter du troisième étage !",
+      "audio": "audio/voices_live/ville_02_1.mp3",
+      "duration": 5.84
+    },
+    {
+      "id": "ville_02_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Pardon madame ! On fait des chansons pour que vous vous penchiez à la fenêtre, pas pour effrayer les chiens.",
+      "audio": "audio/voices_live/ville_02_2.mp3",
+      "duration": 5.278
+    },
+    {
+      "id": "ville_02_3",
+      "character": "riveraine",
+      "speaker": "Une voisine",
+      "text": "Bah justement, je suis descendue avec mon cabas. Puisque les jeunes descendent, on va les soutenir !",
+      "audio": "audio/voices_live/ville_02_3.mp3",
+      "duration": 5.12
+    },
+    {
+      "id": "ville_03_1",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "Deux cent cinquante mille euros, c'est combien de places en crèche à Besançon ?",
+      "audio": "audio/voices_live/ville_03_1.mp3",
+      "duration": 3.794
+    },
+    {
+      "id": "ville_03_2",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Ou de rénovation de lycées, ou de ramassage des déchets. Là, c'est parti dans des pots de terre cuite importés.",
+      "audio": "audio/voices_live/ville_03_2.mp3",
+      "duration": 6.214
+    },
+    {
+      "id": "ville_03_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "C'est ça qu'on doit marteler dans le mégaphone. Chaque euro jeté dans un palmier, c'est un service public qu'on oublie.",
+      "audio": "audio/voices_live/ville_03_3.mp3",
+      "duration": 6.24
+    },
+    {
+      "id": "ville_04_1",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Si on arrive devant la Préfecture, on se regroupe sur l'esplanade sans toucher aux grilles.",
+      "audio": "audio/voices_live/ville_04_1.mp3",
+      "duration": 6.56
+    },
+    {
+      "id": "ville_04_2",
+      "character": "militant",
+      "speaker": "Un manifestant",
+      "text": "On dépose la lettre revendicative avec trois porte-parole ? Et les autres restent visibles derrière leurs pancartes.",
+      "audio": "audio/voices_live/ville_04_2.mp3",
+      "duration": 6.268
+    },
+    {
+      "id": "ville_04_3",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Oui. On montre qu'on est nombreux, disciplinés, et qu'on a pas peur. C'est ça qui fait plier les préfets.",
+      "audio": "audio/voices_live/ville_04_3.mp3",
+      "duration": 6.24
+    },
+    {
+      "id": "hotel_01_1",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Ça y est, on est devant l'hôtel de ville ! Placez les palmiers au centre du parvis, bien alignés avec la porte !",
+      "audio": "audio/voices_live/hotel_01_1.mp3",
+      "duration": 6.16
+    },
+    {
+      "id": "hotel_01_2",
+      "character": "piou",
+      "speaker": "Les Piou-Piou",
+      "text": "Les voilà, les « French Riviera » bisontines ! On récupère les pots et on les met au pied du balcon du maire.",
+      "audio": "audio/voices_live/hotel_01_2.mp3",
+      "duration": 6.88
+    },
+    {
+      "id": "hotel_01_3",
+      "character": "militante",
+      "speaker": "Une manifestante",
+      "text": "Et on scande bien fort : Fagaut, Fagaut, viens voir tes palmiers ! S'il sort sur le balcon, on aura une photo d'anthologie.",
+      "audio": "audio/voices_live/hotel_01_3.mp3",
+      "duration": 7.767
+    },
+    {
+      "id": "hotel_01_4",
+      "character": "marchand",
+      "speaker": "Un commerçant",
+      "text": "Trois heures qu'on les promène à travers la ville… Ils ont plus bougé que nos dossiers de crèche !",
+      "audio": "audio/voices_live/hotel_01_4.mp3",
+      "duration": 4.96
+    },
+    {
+      "id": "hotel_02_1",
+      "character": "berthelot",
+      "speaker": "Mme Berthelot",
+      "text": "Sachez que la municipalité est prête à écouter vos revendications, mais ce déplacement des palmiers relève de la provocation.",
+      "audio": "audio/voices_live/hotel_02_1.mp3",
+      "duration": 6.56
+    },
+    {
+      "id": "hotel_02_2",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Une provocation, Madame le Maire ? Ce sont des pots de fleurs à vous, déposés devant votre porte. On vous les rend.",
+      "audio": "audio/voices_live/hotel_02_2.mp3",
+      "duration": 8.16
+    },
+    {
+      "id": "hotel_02_3",
+      "character": "berthelot",
+      "speaker": "Mme Berthelot",
+      "text": "Ces plantes ont coûté de l'argent public et l'interpellation du Monsieur Cypriani a été menée conformément à la loi.",
+      "audio": "audio/voices_live/hotel_02_3.mp3",
+      "duration": 5.44
+    },
+    {
+      "id": "hotel_02_4",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "La loi ? Le tribunal l'a relaxé ! Alors parlez-nous budget et consultez-nous avant de refaire la Riviera à Besançon.",
+      "audio": "audio/voices_live/hotel_02_4.mp3",
+      "duration": 6.48
+    },
+    {
+      "id": "radio_01_1",
+      "character": "prefet",
+      "speaker": "Le préfet",
+      "text": "Préfecture au commandement de l'unité mobile. Où en est le cortège au point de ralliement ?",
+      "audio": "audio/voices_live/radio_01_1.mp3",
+      "duration": 4.56
+    },
+    {
+      "id": "radio_01_2",
+      "character": "crsRadio",
+      "speaker": "CRS (radio)",
+      "text": "Unité mobile à la Préfecture. Cortège dense, encadrement des palmiers en cours sur le parvis de l'hôtel de ville. Effectifs en place.",
+      "audio": "audio/voices_live/radio_01_2.mp3",
+      "duration": 8.48
+    },
+    {
+      "id": "radio_01_3",
+      "character": "prefet",
+      "speaker": "Le préfet",
+      "text": "Ne pas disperser par la force sans ordre de mon cabinet. Tenez le périmètre et confirmez toutes les cinq minutes.",
+      "audio": "audio/voices_live/radio_01_3.mp3",
+      "duration": 6.48
+    },
+    {
+      "id": "radio_02_1",
+      "character": "crsRadio",
+      "speaker": "CRS (radio)",
+      "text": "Radio rappel, tous postes. Manifestation stationnaire devant l'hôtel de ville, attention aux objets volumineux déplacés par les manifestants.",
+      "audio": "audio/voices_live/radio_02_1.mp3",
+      "duration": 7.52
+    },
+    {
+      "id": "radio_02_2",
+      "character": "crs",
+      "speaker": "CRS",
+      "text": "Cinq et quatre compris. Les pots de terre cuite sont trop lourds pour nous gêner, on bloque l'accès du perron.",
+      "audio": "audio/voices_live/radio_02_2.mp3",
+      "duration": 8.4
     }
   ],
   "levels": [

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WardrobeSystem, CIVIL_OUTFITS } from './wardrobe.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadAvatar, loadClipSet, AvatarAnimator } from 'rocketbox-threejs';
@@ -58,6 +59,7 @@ export class CharacterSystem {
     this.player = null;
     this._animNames = ['idle', 'walk', 'talk', 'listen', 'wave'];
     this._initSharedProps();
+    this.wardrobe = new WardrobeSystem(scene);
   }
 
   _initSharedProps() {
@@ -223,7 +225,72 @@ export class CharacterSystem {
     }
 
     this._buildDistantCrowd();
+    // Habillage 3D Blender : vrais vêtements en volume sur les os Rocketbox + équipement CRS complet
+    try {
+      await this.wardrobe.load(loader);
+      this._apply3DWardrobe();
+    } catch (e) {
+      console.warn('[characters] garde-robe 3D non appliquée:', e);
+    }
     return this;
+  }
+
+  _apply3DWardrobe() {
+    const w = this.wardrobe;
+    // Sacha : M65 kaki + sac à dos réaliste (on retire le sac à dos procédural, on garde le masque anti-gaz géré par maskOn)
+    const pa = this.player;
+    if (pa && pa.dress && pa.dress.group) {
+      const mask = pa.dress.mask;
+      pa.dress.group.clear();
+      pa.dress.group.add(mask);
+      w.dressActor(pa, [['Torso_M65', 0x4b5238], ['Back_Rucksack', 0x2b3038]]);
+    }
+    // Manifestants proches : tenues variées (dont 4 tenues gilet jaune fluo à bandes réfléchissantes)
+    this.allSlots.forEach((a, i) => {
+      if (i === 0) {
+        // Camille : manteau camel, foulard crème, sac de coursier
+        w.dressActor(a, [['Torso_Coat', 0x8f7352], ['Neck_Scarf', 0xd8d0c2], ['Back_Rucksack', 0x3d3a36]]);
+        return;
+      }
+      if (i === 1) {
+        // Le Grand René : caban marine épais, bonnet sombre
+        w.dressActor(a, [['Torso_Caban', 0x222c3d], ['Head_Beanie', 0x1f232c], ['Neck_Scarf', 0x7d262b]]);
+        return;
+      }
+      const outfit = CIVIL_OUTFITS[(i + 3) % CIVIL_OUTFITS.length];
+      const specs = [];
+      if (outfit.torso) specs.push(outfit.torso);
+      if (outfit.head) specs.push(outfit.head);
+      if (outfit.neck) specs.push(outfit.neck);
+      if (outfit.ruck) specs.push(['Back_Rucksack', 0x3f4a34]);
+      w.dressActor(a, specs);
+    });
+    // CRS : gilet pare-balles skinné + casque à visière, bouclier et matraque détaillés dans les groupes suivis par sync()
+    this.crsSlots.forEach((slot, idx) => {
+      w.dressActor(slot, [['CRS_ArmorVest']]);
+      const cp = slot.crsProps;
+      if (!cp) return;
+      const capHex = idx === 0 ? 0x253c6b : null;
+      const h = w.staticMeshCentered('CRS_Helmet', 0.27, 0.088, -0.008);
+      if (h) {
+        // vider le casque sphère procédural mais conserver helmetGroup pour le positionnement sur headBone
+        cp.helmetGroup.clear();
+        cp.helmetGroup.add(h);
+      }
+      const sh = w.staticMeshCentered('CRS_Shield', 1.16, 0, 0.015);
+      if (sh) {
+        // garder l'étiquette CRS au-dessus du polycarbonate réaliste
+        cp.shield.clear();
+        cp.shield.add(sh);
+      }
+      const bt = w.staticMeshCentered('CRS_Baton', 0.56, -0.07, 0, true);
+      if (bt) {
+        // aligner le bâton le long de l'axe local Y (même orientation que l'ancienne matraque cylindrique)
+        cp.baton.clear();
+        cp.baton.add(bt);
+        cp.baton.rotation.set(-0.22, 0, 0);
+      }
+    });
   }
 
   spawnActor(spec, targetH, dressKind) {
@@ -370,6 +437,10 @@ export class CharacterSystem {
       pa.dress.mask.position.set(mp.x, mp.y - 0.02, mp.z + 0.115);
     }
     if (ps.speed > 0.35) this.setAnim(pa, 'walk', ps.dodging ? 2.4 : Math.max(0.7, Math.min(2.3, ps.speed / 3.3)));
+    else if (sim.dialoguePose && sim.dialoguePose.player && sim.dialoguePose.player.until > time) {
+      pa.holder.rotation.y = sim.dialoguePose.player.yaw;
+      this.setAnim(pa, sim.dialoguePose.player.anim || 'talk', 1);
+    }
     else if (sim._playerTalkUntil && sim._playerTalkUntil > time) this.setAnim(pa, 'talk', 1);
     else this.setAnim(pa, 'idle', 1);
     if (pa.animator.update) pa.animator.update(dt);
@@ -384,7 +455,12 @@ export class CharacterSystem {
       slot.holder.visible = true;
       slot.holder.position.set(a.x, sim.groundY(a.x, a.z), a.z);
       slot.holder.rotation.y = a.yaw;
-      const baseAnim = a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 0.5 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle');
+      const dpA = sim.dialoguePose && sim.dialoguePose.allies && sim.dialoguePose.allies[i];
+      let baseAnim = a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 0.5 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle');
+      if (dpA && dpA.until > time && a.speed < 0.65 && a.state !== 'down') {
+        slot.holder.rotation.y = dpA.yaw;
+        baseAnim = dpA.anim || 'listen';
+      }
       this.setAnim(slot, baseAnim, a.speed > 0.5 ? Math.max(0.65, Math.min(2.3, a.speed / 3.2)) : 1);
       slot.animator.update(dt);
       if (slot.dress.mask) slot.dress.mask.visible = false;
@@ -409,7 +485,12 @@ export class CharacterSystem {
       } else {
         slot.holder.rotation.x = 0;
       }
-      const anim = c.state === 'down' ? 'idle' : c.speed > 0.4 ? 'walk' : 'idle';
+      const dpC = sim.dialoguePose && sim.dialoguePose.crs && sim.dialoguePose.crs[i];
+      let anim = c.state === 'down' ? 'idle' : c.speed > 0.4 ? 'walk' : 'idle';
+      if (dpC && dpC.until > time && c.speed < 0.6 && c.state !== 'down') {
+        slot.holder.rotation.y = dpC.yaw;
+        anim = dpC.anim || 'talk';
+      }
       this.setAnim(slot, anim, c.speed > 0.4 ? Math.max(0.6, Math.min(2.4, c.speed / 3.2)) : 1);
       slot.animator.update(dt);
       if (slot.headBone && slot.crsProps.helmetGroup) {
@@ -449,6 +530,15 @@ export class CharacterSystem {
       this.setAnim(slot, 'idle', 0.5);
       slot.animator.update(dt);
     }
+
+    // Synchroniser la visibilité des vêtements skinnés (attachés au squelette mais rendus hors du holder)
+    const syncWardrobeVis = (slot) => {
+      const list = slot && slot._wardrobeMeshes;
+      if (list) for (const sm of list) sm.visible = !!(slot.holder && slot.holder.visible);
+    };
+    if (this.player) syncWardrobeVis(this.player);
+    for (const s of this.allSlots) syncWardrobeVis(s);
+    for (const s of this.crsSlots) syncWardrobeVis(s);
 
     // Foule lointaine instanciée : essaim dense en mouvement autour du centroïde du cortège (ou zone)
     this._syncDistant(sim, time);
