@@ -30,12 +30,14 @@ export class UIManager {
     e('btn-howto').onclick = () => this.cb.onOpenHowto && this.cb.onOpenHowto();
     e('btn-pause-howto').onclick = () => this.cb.onOpenHowto && this.cb.onOpenHowto();
     e('btn-howto-back').onclick = () => this.cb.onCloseHowto && this.cb.onCloseHowto();
+    const bht = e('btn-howto-top'); if (bht) bht.onclick = () => this.cb.onCloseHowto && this.cb.onCloseHowto();
     const bfs = e('btn-pause-fs'); if (bfs) bfs.onclick = () => this.cb.onToggleFullscreen && this.cb.onToggleFullscreen();
     const syncFs = () => {
       const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
       const btnT = e('touch-btn-fs'); if (btnT) { btnT.classList.toggle('is-active', isFs); btnT.title = isFs ? 'Quitter le plein écran' : 'Plein écran'; }
       if (bfs) bfs.textContent = isFs ? 'Quitter le plein écran' : 'Plein écran';
     };
+    this.syncFsLabels = syncFs;
     document.addEventListener('fullscreenchange', syncFs);
     document.addEventListener('webkitfullscreenchange', syncFs);
     e('btn-close-map').onclick = () => this.cb.onToggleMap && this.cb.onToggleMap(false);
@@ -54,7 +56,7 @@ export class UIManager {
     e('btn-end-title').onclick = () => this.cb.onQuit && this.cb.onQuit();
     e('choice-btn-a').onclick = () => this.cb.onChoose && this.cb.onChoose('A');
     e('choice-btn-b').onclick = () => this.cb.onChoose && this.cb.onChoose('B');
-    e('btn-close-inv').onclick = () => this.closeInventory();
+    e('btn-close-inv').onclick = () => { if (this.cb.onToggleInventory) this.cb.onToggleInventory(false); else this.closeInventory(); };
 
     document.querySelectorAll('.inv-slot').forEach(b => {
       b.onclick = (ev) => { ev.stopPropagation(); this.cb.onSelectProj && this.cb.onSelectProj(b.dataset.proj); };
@@ -86,16 +88,20 @@ export class UIManager {
     // HUD et overlays uniquement pendant le jeu actif (jamais sur titre, pause ou transitions)
     const playing = name === 'play';
     this.el('hud').classList.toggle('hidden', !playing);
+    const tc = this.el('touch-controls'); if (tc) tc.classList.toggle('hidden', !(playing && document.body.classList.contains('touch-mode')));
+    const mmb = this.el('minimap-box'); if (mmb) mmb.classList.toggle('hidden', !playing || (this._simEnded));
     const bp = this.el('btn-hud-pause');
     if (bp) bp.classList.toggle('hidden', !playing);
     this.el('crosshair').style.display = playing ? '' : 'none';
+    this.closeInventory();
+    if (playing) { const mm = this.el('map-modal'); if (mm) mm.classList.add('hidden'); }
     if (!playing) {
       this.el('gas-mask-overlay').classList.add('hidden');
       this.el('gas-breath-overlay').classList.add('hidden');
       // Purger toute bulle / sous-titre / modale flottante résiduelle
       const sub = this.el('subtitle-box'); if (sub) sub.classList.add('hidden');
       this.el('choice-modal').classList.add('hidden');
-      this.closeInventory();
+      if (name !== 'play') this.el('inv-modal').classList.add('hidden');
       const mm = this.el('map-modal'); if (mm) mm.classList.add('hidden');
       this.clearOverheadBars();
     }
@@ -170,7 +176,9 @@ export class UIManager {
   // Jauges de vie CRS + pointeur directionnel — dessinés/positionnés chaque frame.
   drawOverheadBars(sim, camera) {
     const np = this.el('nav-pointer'), ctxAct = this.el('context-action');
-    if (this.mode !== 'play' || !sim || !sim.player) {
+    const mm = this.el('map-modal'), im = this.el('inv-modal'), cm = this.el('choice-modal');
+    const modalOpen = (mm && !mm.classList.contains('hidden')) || (im && !im.classList.contains('hidden')) || (cm && !cm.classList.contains('hidden'));
+    if (this.mode !== 'play' || !sim || !sim.player || sim.paused || sim.pendingChoice || modalOpen) {
       if (np) np.classList.add('hidden');
       if (ctxAct) ctxAct.classList.add('hidden');
       if (this._hpCtx && this.hpCanvas) this.clearOverheadBars();
@@ -206,17 +214,39 @@ export class UIManager {
     };
 
     const px = sim.player.x, pz = sim.player.z;
-    // CRS : jauge rouge dès qu'un projectile / feu lui a fait perdre des PV ; à 0 elle reste visible près du joueur (hors combat).
+    // CRS : jauges rouges visibles à portée (max 40 m), baissent à chaque projectile ; plus sombre à 0 PV (inerte).
     for (const c of sim.crs) {
-      if (!c.active || c.hp >= 100) continue;
+      if (!c.active) continue;
       const dP = Math.hypot(c.x - px, c.z - pz);
-      if (c.state !== 'down' && dP > 52) continue;
-      if (c.state === 'down' && dP > 30) continue;
+      if (c.state !== 'down' && (dP > 40 || (c.hp >= 100 && dP > 34))) continue;
+      if (c.state === 'down' && dP > 28) continue;
       const gy = sim.groundY(c.x, c.z) + 2.25;
       const p = project(c.x, gy, c.z);
       if (!p) continue;
-      const bw = Math.round(Math.max(22, Math.min(38, 42 - dP * 0.35)));
+      const bw = Math.round(Math.max(24, Math.min(38, 44 - dP * 0.4)));
       drawBar(p[0], p[1], bw, 4, c.hp / 100, c.state === 'down' ? '#8c2f28' : '#ff5142');
+    }
+    // Manifestants : jauges vertes quand blessés (<100 PV) et repère croix pour secourir ceux à terre (0 PV).
+    for (const a of sim.allies) {
+      if (a.removed || a.hp === undefined) continue;
+      const dP = Math.hypot(a.x - px, a.z - pz);
+      if (a.hp <= 0) {
+        if (dP > 32) continue;
+        const gy = sim.groundY(a.x, a.z) + 1.4;
+        const p = project(a.x, gy, a.z);
+        if (!p) continue;
+        ctx.fillStyle = 'rgba(12, 14, 18, 0.85)';
+        ctx.fillRect(Math.round(p[0] - 6), Math.round(p[1] - 6), 12, 12);
+        ctx.fillStyle = '#ff6b5b';
+        ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('+', Math.round(p[0]), Math.round(p[1] + 4));
+      } else if (a.hp < 100) {
+        if (dP > 32) continue;
+        const gy = sim.groundY(a.x, a.z) + 2.05;
+        const p = project(a.x, gy, a.z);
+        if (!p) continue;
+        drawBar(p[0], p[1], 24, 4, a.hp / 100, '#59e35c');
+      }
     }
   }
 

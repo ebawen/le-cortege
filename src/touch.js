@@ -151,8 +151,11 @@ export function setupTouchControls(app) {
 
   // Synchronisation périodique de l'affichage tactile (visible uniquement en jeu)
   function sync() {
-    const inPlay = app.mode === 'play';
+    const mm = el('map-modal'), im = el('inv-modal'), cm = el('choice-modal');
+    const modal = (mm && !mm.classList.contains('hidden')) || (im && !im.classList.contains('hidden')) || (cm && !cm.classList.contains('hidden'));
+    const inPlay = app.mode === 'play' && !modal;
     tc.classList.toggle('hidden', !inPlay);
+    if (!inPlay) resetJoy();
     const hint = el('rotate-hint');
     if (hint) hint.classList.add('hidden');
   }

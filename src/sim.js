@@ -119,6 +119,7 @@ export class Simulation {
   groundYAt(x, z) { return this.nav.groundY(x, z); }
 
   startLevel(n, opts = {}) {
+    this._trail = []; this._cortegeLoose = false;
     this._sessionId = (this._sessionId || 0) + 1;
     const keep = this.state;
     this.levelNum = n;
@@ -485,7 +486,8 @@ export class Simulation {
     this.qteCd = 12;
     const st = this.state;
     st.cortege = clamp(st.cortege + 24, 0, 100);
-    st.solidarite = clamp(st.solidarite + 16, 0, 100);
+    st.solidarite = clamp(Math.max(st.solidarite, 24) + 16, 0, 100);
+    this._cortegeLoose = false;
     st.violence = clamp(st.violence - 8, 0, 100);
     st.souffle = clamp(st.souffle + 25, 0, 100);
     let revived = 0;
@@ -659,6 +661,7 @@ export class Simulation {
     this.state.sante = 100; this.state.souffle = 100; this.state.maskOn = false;
     this.phaseProgress = 0;
     this.phaseIdx = this.checkpoint ? this.checkpoint.phaseIdx : 0;
+    this._trail = []; this._cortegeLoose = false;
     const cp = this.checkpoint || { x: this.routeData.start[0], z: this.routeData.start[1] };
     this.player.x = cp.x; this.player.z = cp.z; this.player.invuln = 4;
     const ph = this.routeData.phases[this.phaseIdx];
@@ -961,15 +964,49 @@ export class Simulation {
 
   _updateAllies(dt) {
     const st = this.state;
-    let cx = 0, cz = 0, count = 0;
-    for (const a of this.allies) if (!a.removed) { cx += a.x; cz += a.z; count++; }
-    const centroidX = count ? cx / count : this.player.x;
-    const centroidZ = count ? cz / count : this.player.z;
-    if (!this.crowdCenter) this.crowdCenter = { x: centroidX, z: centroidZ };
+    const p = this.player;
+    // Cortège en colonne : les manifestants suivent la trace réellement marchée par Sacha (emprunte les virages de rue, jamais les murs).
+    if (!this._trail) this._trail = [];
+    if (this._trail.length) {
+      const last = this._trail[this._trail.length - 1];
+      const dl = Math.hypot(p.x - last.x, p.z - last.z);
+      if (dl > 32) { this._trail = [{ x: p.x, z: p.z }]; } // respawn / téléportation : repartir proprement
+      else if (dl > 1.8) { this._trail.push({ x: p.x, z: p.z }); }
+    } else {
+      this._trail = [{ x: p.x, z: p.z }];
+    }
+    if (this._trail.length > 110) this._trail.splice(0, this._trail.length - 110);
 
-    const scattered = st.cortege < 30;
-    const refusesFollow = st.solidarite < 20;
-    const follows = st.solidarite > 50 && !refusesFollow;
+    // Point sur la trace à `backDist` mètres derrière Sacha le long du chemin parcouru (+ vecteur tangent local)
+    const pointOnTrail = (backDist) => {
+      const tr = this._trail, n = tr.length;
+      let rem = backDist;
+      for (let k = n - 1; k > 0; k--) {
+        const ax = tr[k].x, az = tr[k].z, bx = tr[k - 1].x, bz = tr[k - 1].z;
+        const seg = Math.hypot(ax - bx, az - bz);
+        if (seg >= rem && seg > 1e-4) {
+          const t = rem / seg;
+          return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, dx: (ax - bx) / seg, dz: (az - bz) / seg };
+        }
+        rem -= seg;
+      }
+      const f = tr[0], sec = tr[Math.min(3, n - 1)] || f;
+      let ux = sec.x - f.x, uz = sec.z - f.z, dd = Math.hypot(ux, uz);
+      if (dd < 0.2) { const dx0 = this.objectivePoint.x - p.x, dz0 = this.objectivePoint.z - p.z; ux = dx0; uz = dz0; dd = Math.hypot(ux, uz) || 1; }
+      ux /= dd; uz /= dd;
+      // S'il n'y a pas encore assez de chemin parcouru, projeter derriere Sacha dans l'axe de marche
+      return { x: f.x - ux * rem, z: f.z - uz * rem, dx: ux, dz: uz };
+    };
+
+    // Hystérésis sur l'unité du cortège : évite l'oscillation dispersion/foule à chaque point
+    if (st.cortege < 24) this._cortegeLoose = true;
+    else if (st.cortege > 40) this._cortegeLoose = false;
+    const scattered = !!this._cortegeLoose;
+    const refusesFollow = st.solidarite < 15; // seuil réservé à l'escalade extrême
+
+    // Liste ordonnée des manifestants actifs pour former 4 rangées à peu près égales
+    const activeIdx = [];
+    for (let i = 0; i < this.allies.length; i++) if (!this.allies[i].removed) activeIdx.push(i);
 
     for (let i = 0; i < this.allies.length; i++) {
       const a = this.allies[i];
@@ -983,53 +1020,59 @@ export class Simulation {
         if (Math.hypot(a.kx, a.kz) < 0.1) { a.kx = 0; a.kz = 0; }
       }
       if (a.hp <= 0) {
-        // À 0 PV, un manifestant est hors de combat : ne marche plus, ne lance rien
         a.hp = 0; a.state = 'down'; a.speed = 0; a.anim = 'idle';
         continue;
       }
-      let tx, tz, maxSpd = 10;
+      let tx, tz, maxSpd = 9;
 
-      // Trouver blessé non secouru à secourir si Solidarité > 70
       let helpW = null;
-      if (st.solidarite > 70 && !scattered) {
-        let bd = 32;
+      if (st.solidarite > 72 && !scattered) {
+        let bd = 18;
         for (const w of this.wounded) {
           if (w.rescued) continue;
           const d = Math.hypot(w.x - a.x, w.z - a.z);
-          if (d < bd) { bd = d; helpW = w; }
+          if (d < bd && Math.hypot(w.x - p.x, w.z - p.z) < 22) { bd = d; helpW = w; }
         }
       }
 
+      const rank = activeIdx.indexOf(i);
       if (scattered) {
+        // La foule hésite : elle se replie vers Sacha et se tient en groupes serrés (elle ne court pas la lâcher à 17 m/s)
         a.state = 'scatter';
-        // fuit vers l'extérieur, loin du centre des CRS et du cortège
-        const awayAng = a.offA + Math.sin(this.time * 0.3 + i) * 0.4;
-        tx = a.x + Math.cos(awayAng) * 25; tz = a.z + Math.sin(awayAng) * 25;
-        maxSpd = 17.5;
+        const ang = (rank / Math.max(1, activeIdx.length)) * Math.PI * 2;
+        tx = p.x + Math.cos(ang) * 5.5; tz = p.z + Math.sin(ang) * 5.5;
+        maxSpd = 5.2;
       } else if (helpW) {
         a.state = 'help';
         tx = helpW.x + 1.5; tz = helpW.z + 1.2;
-        if (Math.hypot(a.x - helpW.x, a.z - helpW.z) < 4.5) {
-          helpW.progress = clamp(helpW.progress + dt * 0.34, 0, 1);
+        if (Math.hypot(a.x - helpW.x, a.z - helpW.z) < 4.2) {
+          helpW.progress = clamp(helpW.progress + dt * 0.55, 0, 1);
           a.speed = 0; a.anim = 'talk';
           if (helpW.progress >= 1) this._rescueWounded(helpW, false);
           continue;
         }
+        maxSpd = 7.5;
       } else if (refusesFollow) {
-        // Solidarité < 20 : les manifestants ne suivent plus le joueur
         a.state = 'hold';
         tx = a.x; tz = a.z;
-        maxSpd = 1.2;
+        maxSpd = 1.5;
       } else {
         a.state = 'follow';
-        // Formation de cortège orientée vers l'objectif autour de Sacha
-        const baseX = follows ? this.player.x : (this.player.x * 0.45 + this.crowdCenter.x * 0.55);
-        const baseZ = follows ? this.player.z : (this.player.z * 0.45 + this.crowdCenter.z * 0.55);
-        const relAng = a.offA;
-        const ox = Math.cos(relAng) * a.offR, oz = Math.sin(relAng) * a.offR;
-        tx = baseX + ox + (follows ? this.objectivePoint.x - baseX : 0) * 0.07;
-        tz = baseZ + oz + (follows ? this.objectivePoint.z - baseZ : 0) * 0.07;
-        maxSpd = follows ? 4.4 : 3.0;
+        // 3 de front au centre de la rue, rangs espacés de 2,2 m derrière Sacha
+        const row = Math.floor(rank / 3), col = rank % 3;
+        const backDist = 3.2 + row * 2.2;
+        const tp = pointOnTrail(backDist);
+        const perpX = -tp.dz, perpZ = tp.dx; // perpendiculaire à la direction de marche
+        const lat = (col - 1) * 1.6;
+        tx = tp.x + perpX * lat; tz = tp.z + perpZ * lat;
+        const distSelf = Math.hypot(tx - a.x, tz - a.z);
+        // En retard : courir plus vite que Sacha pour combler l'écart ; une fois en place : allure calme
+        maxSpd = distSelf > 12 ? 11.5 : (distSelf > 4 ? 8.5 : 7.6);
+        // Rattrapage si coincé très loin de Sacha malgré la trace
+        if (Math.hypot(p.x - a.x, p.z - a.z) > 32) {
+          const rp = this._safePoint(p.x + Math.cos(a.offA || 0) * 5, p.z + Math.sin(a.offA || 0) * 5);
+          a.x = rp.x; a.z = rp.z;
+        }
       }
 
       // Les lanceurs manifestants lancent des projectiles si Violence > 40
@@ -1053,8 +1096,11 @@ export class Simulation {
       // Déplacement local + évitement léger des zones de feu
       let dx = tx - a.x, dz = tz - a.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 1.4) {
-        const spd = Math.min(maxSpd, dist * 1.8);
+      if (dist > 1.2) {
+        // Compensation de la vitesse du joueur : en marchant, le poursuivant avance a la vitesse du joueur + rattrapage de l'ecart
+        const pSpd = (this.player.sprinting || this.keysSprint) ? 7.2 : (a.state === 'follow' ? 5.2 : 0);
+        const lead = a.state === 'follow' ? pSpd : 0;
+        const spd = Math.min(maxSpd, Math.max(a.state === 'follow' ? Math.min(maxSpd, 4.2) : 0, Math.max(lead, dist * 2.4)));
         dx = dx / dist * spd; dz = dz / dist * spd;
         const mv = this.world && this.world.moveActor ? this.world.moveActor(a.x, a.z, dx * dt, dz * dt, 0.3) : this.nav.moveSlide(a.x, a.z, dx * dt, dz * dt, false);
         a.x = mv.x; a.z = mv.z;
@@ -1063,17 +1109,18 @@ export class Simulation {
       } else {
         a.speed = 0;
         const ang = Math.atan2(this.objectivePoint.x - a.x, this.objectivePoint.z - a.z);
-        a.yaw += (((ang - a.yaw + Math.PI) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 2);
+        a.yaw += (((ang - a.yaw + Math.PI) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3);
       }
       if (a.anim !== 'talk') { const ph = (this.time + a.id * 1.9) % 12; a.anim = a.speed > 1.2 ? 'walk' : (ph < 2.8 && a.id % 3 === 0 ? 'wave' : (ph > 6 && ph < 8 && a.id % 4 === 0 ? 'talk' : 'idle')); }
     }
 
-    // Le barycentre du cortège se met à jour (sauf refus de suivre où il reste sur sa position collective)
-    if (!refusesFollow && !scattered) {
-      this.crowdCenter.x += (this.player.x - this.crowdCenter.x) * Math.min(1, dt * 0.6);
-      this.crowdCenter.z += (this.player.z - this.crowdCenter.z) * Math.min(1, dt * 0.6);
-    } else if (scattered) {
-      this.crowdCenter.x = centroidX; this.crowdCenter.z = centroidZ;
+    // Le barycentre du cortège suit les manifestants (cohérent avec la position réelle de la foule)
+    const act = activeIdx.length;
+    if (act && !scattered) {
+      let sx = 0, sz = 0;
+      for (const idx of activeIdx) { sx += this.allies[idx].x; sz += this.allies[idx].z; }
+      this.crowdCenter.x += ((sx / act) - this.crowdCenter.x) * Math.min(1, dt * 2.0);
+      this.crowdCenter.z += ((sz / act) - this.crowdCenter.z) * Math.min(1, dt * 2.0);
     }
 
     // Dégâts du gaz et du feu sur le cortège proche + pression CRS
@@ -1278,7 +1325,7 @@ export class Simulation {
                 // CRS frappe un manifestant : chaque attaque enlève de la vie
                 const admg = st.violence > 80 ? 30 : 20;
                 this._damageAlly(tgt, admg, c.x, c.z);
-                st.cortege = clamp(st.cortege - 0.7, 0, 100);
+                st.cortege = clamp(st.cortege - 0.22, 0, 100);
                 st.solidarite = clamp(st.solidarite - 0.35, 0, 100);
                 if (tgt.hp <= 0 || Math.random() < 0.14) this.spawnWoundedNear(tgt.x, tgt.z);
               }

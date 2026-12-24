@@ -96,6 +96,7 @@ class GameApp {
       onUse: (what) => this.useQuickItem(what),
       onOptionChange: (key, val) => this.applyOption(key, val),
       onToggleMap: (force) => this.toggleMap(force),
+      onToggleInventory: (force) => this.toggleInventory(force),
       onOpenHowto: () => this.openHowto(),
       onCloseHowto: () => this.closeHowto(),
       onToggleFullscreen: () => this.toggleFullscreen(),
@@ -265,7 +266,7 @@ class GameApp {
         this.handleEscape();
         return;
       }
-      if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); this.toggleFullscreen(); return; }
+      if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); if (this.mode === 'play' || this.mode === 'pause') this.toggleFullscreen(); return; }
       if (e.code === 'KeyM' && !e.repeat) {
         if (this.mode === 'play' || (this.mapView && this.mapView.openState)) { e.preventDefault(); this.toggleMap(); }
         return;
@@ -294,9 +295,25 @@ class GameApp {
     window.addEventListener('blur', () => { this.keys.clear(); });
   }
 
-  toggleInventory() {
-    if (this.ui.isInventoryOpen()) { this.ui.closeInventory(); }
-    else { this.ui.openInventory(this.sim); this.audio.sfx('radio', 0.35); }
+  toggleInventory(force) {
+    const wantOpen = force !== undefined ? !!force : !this.ui.isInventoryOpen();
+    if (wantOpen) {
+      if (this.mode !== 'play' || this.sim.ended || this.sim.pendingChoice) return false;
+      if (this.mapView && this.mapView.openState) return false;
+      this.ui.openInventory(this.sim);
+      this.sim.paused = true;
+      this.keys.clear();
+      if (this.touchMove) { this.touchMove.f = 0; this.touchMove.r = 0; this.touchMove.sprint = false; }
+      this.audio.sfx('radio', 0.35);
+    } else {
+      this.ui.closeInventory();
+      if (this.mode === 'play' && !this.sim.pendingChoice && !(this.mapView && this.mapView.openState)) {
+        this.sim.paused = false;
+      }
+      this.keys.clear();
+      if (this.touchMove) { this.touchMove.f = 0; this.touchMove.r = 0; this.touchMove.sprint = false; }
+    }
+    return wantOpen;
   }
 
   handleEscape() {
@@ -318,11 +335,14 @@ class GameApp {
       if (fsEl) {
         if (doc.exitFullscreen) await doc.exitFullscreen();
         else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+        setTimeout(() => { if (this.ui && this.ui.syncFsLabels) this.ui.syncFsLabels(); }, 120);
       } else {
         const req = root.requestFullscreen || root.webkitRequestFullscreen;
-        if (!req) return false;
+        if (!req) { this.ui.showToast('Plein écran non fourni par ce navigateur. Sur iPhone : Partager → Sur l’écran d’accueil, ou tourne en horizontal.'); return false; }
         try { await req.call(root, { navigationUI: 'hide' }); }
         catch (_) { await req.call(root); }
+        const syncLater = () => { if (this.ui && this.ui.syncFsLabels) this.ui.syncFsLabels(); };
+        setTimeout(syncLater, 80); setTimeout(syncLater, 350);
         // En horizontal sur mobile : garder le paysage verrouillé tant que le plein écran est actif
         if (this.touchMode && window.innerWidth > window.innerHeight && window.screen && screen.orientation && screen.orientation.lock) {
           try { await screen.orientation.lock('landscape'); } catch (_) {}
@@ -335,6 +355,7 @@ class GameApp {
       }
       return true;
     } catch (err) {
+      if (this.ui && this.ui.showToast) this.ui.showToast('Plein écran refusé par le navigateur — tu peux jouer en mode horizontal.');
       return false;
     }
   }
@@ -343,8 +364,10 @@ class GameApp {
     if (!this.mapView) return;
     const openNow = force !== undefined ? !!force : !this.mapView.openState;
     if (openNow) {
-      if (this.mode !== 'play') return;
+      if (this.mode !== 'play' || this.sim.ended) return;
       if (this.ui.isInventoryOpen()) this.ui.closeInventory();
+      this.keys.clear();
+      if (this.touchMove) { this.touchMove.f = 0; this.touchMove.r = 0; this.touchMove.sprint = false; }
       this.mapView.open();
       const npEl = document.getElementById('nav-pointer'); if (npEl) npEl.classList.add('hidden');
       const caEl = document.getElementById('context-action'); if (caEl) caEl.classList.add('hidden');
@@ -353,7 +376,9 @@ class GameApp {
       if (document.pointerLockElement) document.exitPointerLock();
     } else {
       this.mapView.close();
-      if (this.mode === 'play') {
+      this.keys.clear();
+      if (this.touchMove) { this.touchMove.f = 0; this.touchMove.r = 0; this.touchMove.sprint = false; }
+      if (this.mode === 'play' && !this.sim.pendingChoice && !this.ui.isInventoryOpen()) {
         this.sim.paused = false;
         if (!this.touchMode) this._tryLockPointer();
       }
@@ -380,6 +405,9 @@ class GameApp {
   pauseGame() {
     if (this.mapView && this.mapView.openState) this.mapView.close();
     if (this.mode !== 'play') return;
+    this.ui.closeInventory();
+    this.keys.clear();
+    if (this.touchMove) { this.touchMove.f = 0; this.touchMove.r = 0; this.touchMove.sprint = false; }
     this.mode = 'pause'; this.sim.paused = true;
     this.ui.show('pause');
     if (document.pointerLockElement) document.exitPointerLock();
@@ -389,6 +417,7 @@ class GameApp {
     if (this.mode !== 'pause') return;
     this.mode = 'play'; this.sim.paused = false;
     this.ui.show('play');
+    if (this.sim.pendingChoice) this.ui.openChoice(this.sim.pendingChoice);
     this._tryLockPointer();
   }
 
@@ -467,6 +496,7 @@ class GameApp {
     this.sim.startLevel(n); // le niveau est prêt derrière l'écran
     this.sim.player.x = this.routes[n - 1].start[0]; this.sim.player.z = this.routes[n - 1].start[1];
     this.camYaw = this._initialRouteYaw(n);
+    this.sim.paused = true; // startLevel remet paused=false : la transition doit rester figee
     this.audio.playTransition(n, bodyText);
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -556,9 +586,9 @@ class GameApp {
 
   _updatePlayerMovement(dt) {
     const s = this.sim;
-    if (this.mode !== 'play' || s.paused) return;
-    let f = (this.keys.has('KeyW') || this.keys.has('KeyZ') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
-    let r = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyQ') || this.keys.has('KeyA') ? 1 : 0);
+    if (this.mode !== 'play' || s.paused || s.pendingChoice || s.ended || this.ui.isInventoryOpen() || (this.mapView && this.mapView.openState)) return;
+    let f = (this.keys.has('KeyW') || this.keys.has('KeyZ') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+    let r = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyQ') || this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
     if (this.touchMove && (this.touchMove.f || this.touchMove.r)) { f += this.touchMove.f; r += this.touchMove.r; }
     // Repère caméra : forward = (sin(camYaw), cos(camYaw)), right = (cos(camYaw), -sin(camYaw)) ou (-cos? vérifions)
     // Pour camYaw=0 : caméra regarde vers +Z (sin0=0, cos0=1). Droite de l'écran = +X quand on regarde vers +Z et Y haut ?
@@ -645,7 +675,7 @@ class GameApp {
   _step(dtReal) {
     if (this.audio) this.audio.update(dtReal);
     if (this.sim) {
-      this.sim.update(dtReal);
+      if (this.mode === 'play') this.sim.update(dtReal);
       this._updatePlayerMovement(dtReal);
       this._updateCamera(dtReal);
       const dtAnim = Math.min(0.06, dtReal * Math.min(this.sim.timeScale || 1, 2.5));
