@@ -450,6 +450,7 @@ class GameApp {
   applyOption(key, val) {
     if (key === 'sens') { this.sens = val; return; }
     if (key === 'shadows') { this._setShadows(!!val); return; }
+    if (key === 'danger') { if (this.audio) this.audio.setDangerEnabled(!!val); return; }
     this.audio.volumes[key] = val;
     this.audio.setVolumes(this.audio.volumes);
     if (this.audio.current) this.audio.current.audio.volume = this.audio.volumes.voice * this.audio.volumes.master;
@@ -684,6 +685,7 @@ class GameApp {
 
   _step(dtReal) {
     if (this.audio) this.audio.update(dtReal);
+    if (this.audio && this.sim && this.audio.updateDanger) this.audio.updateDanger(dtReal, this.sim, this.mode === 'play' && !this.sim.paused && !this.sim.ended && !this.sim.pendingChoice);
     if (this.sim) {
       if (this.mode === 'play') this.sim.update(dtReal);
       // Garde-fou absolu : aucune decision morale active ne doit rester invisible (gel silencieux)

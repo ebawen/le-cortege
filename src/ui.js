@@ -1,3 +1,4 @@
+import { computeDanger } from './danger.js';
 // UI — écrans, HUD minimaliste (anti-surcharge), jauges de vie projetées, choix moraux, inventaire.
 import { CAMPAIGN, CHOICE_FX } from './campaign.js';
 export class UIManager {
@@ -69,6 +70,7 @@ export class UIManager {
     e('opt-master').oninput = (ev) => { const lbl = document.getElementById('val-master'); if (lbl) lbl.textContent = Math.round(parseFloat(ev.target.value) * 100) + '%'; this.cb.onOptionChange && this.cb.onOptionChange('master', parseFloat(ev.target.value)); };
     e('opt-voice').oninput = (ev) => { const lbl = document.getElementById('val-voice'); if (lbl) lbl.textContent = Math.round(parseFloat(ev.target.value) * 100) + '%'; this.cb.onOptionChange && this.cb.onOptionChange('voice', parseFloat(ev.target.value)); };
     e('opt-music').oninput = (ev) => { const lbl = document.getElementById('val-music'); if (lbl) lbl.textContent = Math.round(parseFloat(ev.target.value) * 100) + '%'; this.cb.onOptionChange && this.cb.onOptionChange('music', parseFloat(ev.target.value)); };
+    const od = e('opt-danger'); if (od) od.onchange = (ev) => { this.cb.onOptionChange && this.cb.onOptionChange('danger', ev.target.checked); };
     e('opt-sens').oninput = (ev) => this.cb.onOptionChange && this.cb.onOptionChange('sens', parseFloat(ev.target.value));
     e('opt-shadows').onchange = (ev) => this.cb.onOptionChange && this.cb.onOptionChange('shadows', ev.target.checked);
   }
@@ -341,31 +343,12 @@ export class UIManager {
     e('obj-bar-fill').style.width = (sim.phaseProgress * 100).toFixed(1) + '%';
     // Jauge dédiée : éloignement du cortège (orange) / encerclement-capture (rouge, 100 % = arrêté) / protection (vert)
     const dgBox = e('danger-gauge'), dgFill = e('dg-fill'), dgLabel = e('dg-label'), dgVal = e('dg-val');
-    const iso = sim.isolatedTimer || 0;
-    const pct = Math.max(0, Math.min(100, (iso / 8) * 100));
     if (dgBox && dgFill && dgLabel && dgVal) {
-      const mNear = sim.nearMates !== undefined ? sim.nearMates : 8;
-      const cNear = sim.nearCops !== undefined ? sim.nearCops : 0;
-      const cdist = sim.crowdDist || 0;
-      let mode = 'ok';
-      if (iso > 2.4 || (cNear >= 2 && mNear < 5 && iso > 0.5)) {
-        mode = pct >= 55 ? 'crit' : 'danger';
-        dgLabel.textContent = pct >= 55 ? '⚠ CAPTURE IMMINENTE' : (cNear >= 3 ? 'CRS t’encercle' : 'Pression CRS');
-        dgVal.textContent = `${Math.max(0, 8 - iso).toFixed(1)} s`;
-      } else if ((cdist > 12 || (sim.matesClose || 0) < 3) || iso > 0.5) {
-        mode = 'warn';
-        dgLabel.textContent = '⚠ Éloigné du cortège';
-        dgVal.textContent = mNear > 0 ? `${Math.round(cdist)} m` : `${Math.round(cdist)} m seul`;
-      } else if (iso > 0.35) {
-        mode = 'recover';
-        dgLabel.textContent = 'Pression en baisse';
-        dgVal.textContent = `${Math.round(pct)} %`;
-      } else {
-        dgLabel.textContent = 'Dans ta manif';
-        dgVal.textContent = 'Protégé';
-      }
-      dgBox.className = 'danger-gauge ' + mode;
-      dgFill.style.width = pct.toFixed(1) + '%';
+      const d = computeDanger(sim);
+      dgLabel.textContent = d.label;
+      dgVal.textContent = d.val;
+      dgBox.className = 'danger-gauge ' + d.mode;
+      dgFill.style.width = d.pct.toFixed(1) + '%';
     }
     const bs = e('buff-status');
     if (bs) {

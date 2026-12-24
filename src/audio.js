@@ -7,6 +7,8 @@ const CHANT_ROTATION = [
   'audio/music/chanson_on_ne_lache_rien.mp3',
 ];
 
+import { computeDanger } from './danger.js';
+
 export class AudioManager {
   constructor() {
     this.data = { voices: [], levels: [], endings: [], choices: [] };
@@ -38,6 +40,12 @@ export class AudioManager {
     this.volumes = { master: 0.9, voice: 1.0, music: 0.8, sfx: 0.85 };
     this.muted = false;
     this.onSubtitle = null;
+    this.dangerEnabled = true;
+    this._dangerStats = { warn: 0, sting: 0, beat: 0, critBeep: 0, relief: 0, tonesPlayed: 0 };
+    this._dangerLastWarnAt = -99;
+    this._dangerClock = 0;
+    this._dangerNextBeat = 0;
+    this._dangerMode = 'ok';
     // File dédiée aux conversations A→B entre personnages (enchaînée sur l'événement 'ended' réel)
     this.convQueue = [];
     this.convActive = false;
@@ -452,6 +460,143 @@ export class AudioManager {
   _cutChant() {
     this.chantActive = false;
     try { this.chant.pause(); } catch (e) {}
+  }
+
+  setDangerEnabled(on) { this.dangerEnabled = !!on; }
+  getDangerStats() { return Object.assign({}, this._dangerStats); }
+  resetDangerState() {
+    this._dangerLastWarnAt = -99; this._dangerNextBeat = 0; this._dangerMode = 'ok'; this._dangerClock = 0; this._dangerSimPrevT = 0; this._dangerPrevLevel = 0; this._dangerWarnHold = 0; this._dangerWasAlerting = false;
+  }
+
+  _dangerGain() {
+    if (this.muted || !this.dangerEnabled) return 0;
+    const g = (this.volumes.sfx || 0) * (this.volumes.master || 0);
+    return g > 0.01 ? g : 0;
+  }
+
+  // Note douce Web Audio (oscillateur filtré + enveloppe, déconnecté automatiquement en fin de son)
+  _dangerTone(fStart, fEnd, dur, type = 'triangle', gain = 0.25, delaySec = 0, lpHz = 1800) {
+    const ctx = this._ctx;
+    if (!ctx || ctx.state !== 'running') return false;
+    try {
+      const t0 = ctx.currentTime + delaySec;
+      const osc = ctx.createOscillator(), filt = ctx.createBiquadFilter(), g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(fStart, t0);
+      if (fEnd !== fStart) osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), t0 + dur);
+      filt.type = 'lowpass'; filt.frequency.setValueAtTime(lpHz, t0); filt.Q.value = 0.7;
+      const peak = Math.max(0.001, gain * this._dangerGain());
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.016);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(filt); filt.connect(g); g.connect(ctx.destination);
+      osc.onended = () => { try { osc.disconnect(); filt.disconnect(); g.disconnect(); } catch (e) {} };
+      osc.start(t0); osc.stop(t0 + dur + 0.04);
+      this._dangerStats.tonesPlayed++;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Alerte orange "éloigné du cortège" : deux notes radar feutrées descendantes, distinctes des sirènes CRS
+  _playWarnSignal() {
+    this._dangerTone(392, 370, 0.14, 'triangle', 0.26, 0, 1400);
+    this._dangerTone(294, 262, 0.20, 'triangle', 0.26, 0.17, 1400);
+    this._dangerStats.warn++;
+  }
+
+  // Sting de passage en encerclement rouge : double signal urgent mais filtré (non strident)
+  _playDangerSting() {
+    this._dangerTone(520, 720, 0.11, 'sawtooth', 0.22, 0, 1650);
+    this._dangerTone(520, 760, 0.13, 'sawtooth', 0.22, 0.15, 1750);
+    this._dangerStats.sting++;
+  }
+
+  // Battement de cœur "lub-dub" audible aussi sur haut-parleur de téléphone (composante sourde 150-260 Hz + basse)
+  _playHeartbeat(isCrit, pct) {
+    const heavy = isCrit ? 1.0 : 0.82;
+    const playOne = (off, scale) => {
+      this._dangerTone(155 * scale, 95 * scale, 0.105, 'triangle', 0.30 * heavy, off, 420);
+      this._dangerTone(72, 45, 0.13, 'sine', 0.42 * heavy, off, 200);
+    };
+    playOne(0, 1.0);
+    playOne(0.155, 0.88); // second temps du doublet cardiaque
+    this._dangerStats.beat++;
+    if (isCrit) {
+      // Bip d'alerte de capture imminente : plus court et plus aigu quand on approche de 100%
+      const fTop = 880 + (pct - 55) * 4.5;
+      this._dangerTone(fTop, fTop * 0.82, 0.075, 'square', 0.14, 0.01, 2400);
+      this._dangerStats.critBeep++;
+    }
+  }
+
+  // Retour au calme quand on retrouve sa foule (deux notes chaudes ascendantes)
+  _playReliefSignal() {
+    this._dangerTone(349, 392, 0.15, 'triangle', 0.24, 0, 1600);
+    this._dangerTone(523, 587, 0.26, 'triangle', 0.24, 0.15, 1800);
+    this._dangerStats.relief++;
+  }
+
+  // Appelé à chaque frame du jeu : joue uniquement en mode play non pausé, non fini, sans choix modal ouvert
+  updateDanger(dt, sim, active = true) {
+    if (!this._ctx || this._ctx.state !== 'running') return;
+    if (!active || !sim) {
+      // En pause/menu/modale : coupure nette des prochains battements sans rejouer le sting au retour
+      this._dangerNextBeat = 0;
+      return;
+    }
+    const stepDt = Math.min(0.12, Math.max(0, dt || 0));
+    this._dangerClock += stepDt;
+    if (sim.time < (this._dangerSimPrevT || 0) - 0.5 || sim.levelNum !== this._dangerPrevLevel) {
+      this.resetDangerState();
+    }
+    this._dangerSimPrevT = sim.time; this._dangerPrevLevel = sim.levelNum;
+
+    const dg = computeDanger(sim);
+    const mode = dg.mode;
+    const prevMode = this._dangerMode;
+    const nowSec = this._dangerClock;
+    const g = this._dangerGain();
+
+    // Son d'apaisement unique quand on revient au vert sûr après une alerte (même en traversant l'état transitoire recover)
+    if (mode === 'warn' || mode === 'danger' || mode === 'crit') this._dangerWasAlerting = true;
+    if (mode === 'ok' && this._dangerWasAlerting) {
+      if (g > 0) this._playReliefSignal();
+      this._dangerWasAlerting = false;
+      this._dangerNextBeat = 0;
+    }
+
+    if (mode === 'warn') {
+      // Confirmation de 0,25 s (aucun faux bip si passage transitoire d'une frame), puis rappel rare (>= 6,5 s)
+      this._dangerWarnHold = (this._dangerWarnHold || 0) + stepDt;
+      const lastWarn = this._dangerLastWarnAt;
+      if (this._dangerWarnHold >= 0.25 && nowSec - lastWarn >= 6.5) {
+        if (g > 0) this._playWarnSignal();
+        this._dangerLastWarnAt = nowSec;
+      }
+      this._dangerNextBeat = 0.3;
+    } else if (mode === 'danger' || mode === 'crit') {
+      this._dangerWarnHold = 0;
+      if (mode === 'danger' && prevMode !== 'danger' && prevMode !== 'crit') {
+        if (g > 0) this._playDangerSting();
+        this._dangerNextBeat = 0.35;
+      }
+      if (mode === 'crit' && prevMode !== 'crit' && prevMode !== 'danger') {
+        this._dangerNextBeat = Math.min(this._dangerNextBeat, 0.2);
+      }
+      const pct = dg.pct;
+      const interval = mode === 'crit'
+        ? Math.max(0.26, Math.min(0.62, 0.62 - ((pct - 55) / 45) * 0.34))
+        : Math.max(0.62, Math.min(1.25, 1.25 - (pct / 55) * 0.6));
+      this._dangerNextBeat -= stepDt;
+      if (this._dangerNextBeat <= 0) {
+        if (g > 0) this._playHeartbeat(mode === 'crit', pct);
+        this._dangerNextBeat = interval * (0.95 + Math.random() * 0.1);
+      }
+    } else {
+      this._dangerWarnHold = 0;
+      this._dangerNextBeat = Math.min(this._dangerNextBeat, 0.3);
+    }
+    this._dangerMode = mode;
   }
 
   stopMusic() {

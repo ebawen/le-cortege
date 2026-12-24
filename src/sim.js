@@ -166,7 +166,8 @@ export class Simulation {
     this._placeAtSafe(st[0], st[1]);
     this.checkpoint = { x: this.player.x, z: this.player.z, phaseIdx: 0 };
     this.objectivePoint = { x: this.routeData.phases[0][0], z: this.routeData.phases[0][1], radius: 15 };
-    this.isolatedTimer = 0; this._pushCd = 0; this.crowdShieldUntil = 0;
+    this.isolatedTimer = 0;
+    this.nearCops = 0; this.nearMates = 8; this.matesClose = 6; this.crowdDist = 4; this._pushCd = 0; this.crowdShieldUntil = 0;
     keep.cortege = Math.max(keep.cortege || 0, 45);
     keep.sante = Math.max(keep.sante || 0, 70);
     keep.souffle = Math.max(keep.souffle || 0, 60);
@@ -716,7 +717,7 @@ export class Simulation {
     this._gameOverFired = false;
     this.state.cortege = 58; this.state.violence = 14; this.state.solidarite = 52;
     this.state.sante = 100; this.state.souffle = 100; this.state.maskOn = false;
-    this.isolatedTimer = 0; this._pushCd = 0;
+    this.isolatedTimer = 0; this._pushCd = 0; this.nearCops = 0; this.nearMates = 8; this.matesClose = 6; this.crowdDist = 4;
     this.phaseProgress = 0;
     this.phaseIdx = this.checkpoint ? this.checkpoint.phaseIdx : 0;
     this._trail = []; this._cortegeLoose = false;
