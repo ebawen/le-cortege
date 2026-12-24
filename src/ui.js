@@ -119,7 +119,7 @@ export class UIManager {
     this.el('trans-title').textContent = lv.title;
     this.el('trans-place').textContent = lv.place || '';
     this.el('trans-obj').textContent = lv.objective;
-    const tt = this.el('trans-tactic'); if (tt) tt.textContent = ((CAMPAIGN[lv.n] && CAMPAIGN[lv.n].tactic) || '') + ' ⚠ Perdu si ta Santé ou ton Cortège tombe à 0, ou si tu restes isolé de ta manif 8 s face aux CRS. Bouge avec tes camarades et appuie sur Agir quand le bouton s’allume en vert !';
+    const tt = this.el('trans-tactic'); if (tt) tt.textContent = ((CAMPAIGN[lv.n] && CAMPAIGN[lv.n].tactic) || '') + ' ⚠ Perdu si ta Santé ou ton Cortège tombe à 0, ou si tu restes isolé de ta manif 15 s face aux CRS. Bouge avec tes camarades et appuie sur Agir quand le bouton s’allume en vert !';
     this.el('trans-text').textContent = '';
     this.show('transition');
   }

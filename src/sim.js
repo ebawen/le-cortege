@@ -834,7 +834,7 @@ export class Simulation {
     // Santé à 0 => défaite lisible (y compris pour les dégâts continus hors _damagePlayer)
     if (st.sante <= 0 && !this.ended) this._triggerGameOver('sante');
 
-    // Interpellation : risque de capture de 0 a 8 s (jauge HUD), pilote par la proximite de ta foule et des CRS
+    // Interpellation : risque de capture de 0 a 15 s (jauge HUD), pilote par la proximite de ta foule et des CRS
     // Ta manif autour de toi (>=6 camarades a <11 m) te protege et fait descendre la jauge ; hors de ta foule, les CRS te serrant la font monter.
     if (!this.ended && !this._gameOverFired) {
       const p = this.player;
@@ -866,10 +866,10 @@ export class Simulation {
       else if (crowdDist > 12 || matesClose < 3) rate = 0.42;
       else if (crsNear < 2) rate = -1.2;
       else rate = -0.6;
-      this.isolatedTimer = Math.max(0, Math.min(8, (this.isolatedTimer || 0) + rate * dt));
+      this.isolatedTimer = Math.max(0, Math.min(15, (this.isolatedTimer || 0) + rate * dt));
       // L'éloignement seul sans CRS proches monte en zone orange jusqu'à 30 % sans jamais provoquer de capture à distance
       if (!surrounded && !pinched && crsNear < 2 && this.isolatedTimer > 2.4) this.isolatedTimer = 2.4;
-      if (this.isolatedTimer >= 8) { this._triggerGameOver('isole'); return; }
+      if (this.isolatedTimer >= 15) { this._triggerGameOver('isole'); return; }
     }
 
     // Cortège = 0 -> game over
