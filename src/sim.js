@@ -55,7 +55,7 @@ const CHOICE_SCHEDULE = {
   5: { 2: 5 },              // N5 : choix 6 gendarme apeuré face à la grille
 };
 
-const slogans = ['foule_01', 'foule_02', 'foule_03', 'foule_04', 'foule_05', 'foule_06'];
+const slogans = ['foule_01', 'foule_02', 'foule_03', 'foule_04', 'foule_05', 'foule_06', 'foule_07', 'foule_09', 'foule_10'];
 const berthelotLines = ['berthelot_01', 'berthelot_02', 'berthelot_03', 'berthelot_04', 'berthelot_05', 'berthelot_06'];
 const prefetLines = ['prefet_01', 'prefet_02', 'prefet_03', 'prefet_04'];
 
@@ -362,7 +362,10 @@ export class Simulation {
       this.state.solidarite = clamp(this.state.solidarite - spec.solidariteCost, 0, 100);
       this.player.yaw = Math.atan2(proj.vx, proj.vz);
       this.player.animThrow = 0.5;
-      if (type === 'mortar' && this.audio) this.audio.speakCooldown('piou_02', 30);
+      if (type === 'mortar' && this.audio) {
+        this.audio.speakCooldown('piou_02', 30);
+        if (st.cortege >= 50) this.audio.playContextRNChant && this.audio.playContextRNChant();
+      }
       if (this.state.violence > 50) this.audio && this.audio.speakCooldown('camille_02', 32);
     } else {
       // Les manifestants lancent -> la Violence monte aussi (+4), limitée par leur cadence
@@ -569,8 +572,8 @@ export class Simulation {
     }
     if (this.audio) {
       this.audio.sfx('foule', 0.85);
-      this.audio.speakCooldown('foule_01', 4);
-      this.audio._startChant && this.audio._startChant();
+      if (this.audio.triggerManualSlogan) this.audio.triggerManualSlogan(this.levelNum);
+      else this.audio.speakCooldown('foule_01', 4);
     }
     this.onToast && this.onToast((pushedCount > 0 && this.stageKind === 'march') ? `CRI ! ${pushedCount} CRS chassés du rond — fonce avancer !` : (rallied > 0 ? 'CRI ! Ta manif se regroupe et des habitants te rejoignent !' : 'CRI ! Ta manif se regroupe et se relève.'));
     return true;
@@ -949,16 +952,50 @@ export class Simulation {
     // Chants de la foule quand le cortège est uni + banter entre personnages
     this.sloganTimer -= dt;
     if (this.sloganTimer <= 0 && this.phaseProgress < 0.94 && !this.pendingChoice) {
-      this.sloganTimer = 23 + Math.random() * 8;
-      if (st.cortege >= 55) {
-        const s = slogans[Math.floor(Math.random() * slogans.length)];
-        this.audio && this.audio.speak(s);
+      this.sloganTimer = 21 + Math.random() * 11;
+      if (st.cortege > 70 && this.audio) {
+        const pairs = [['sacha_13', 'foule_01'], ['sacha_10', 'foule_07'], ['sacha_12', 'foule_09'], ['sacha_14', 'foule_10']];
+        if (this.levelNum === 4 || this.levelNum === 5) pairs.push(['sacha_11', 'foule_08']);
+        if (this.levelNum === 5) pairs.push(['sacha_15', 'foule_06']);
+        if (Math.random() < 0.48) {
+          const pr = pairs[Math.floor(Math.random() * pairs.length)];
+          const ok = this.audio.speak(pr[0]);
+          const delaySec = Math.max(2.0, (ok && ok.duration ? ok.duration : 2.4)) + 0.45;
+          this._later(delaySec * 1000, () => {
+            if (!this.ended && !this.paused && this.state.cortege > 50) this.audio && this.audio.speak(pr[1], { crowdReply: true });
+          });
+        } else {
+          let sp = slogans[Math.floor(Math.random() * slogans.length)];
+          if ((this.levelNum === 4 || this.levelNum === 5) && Math.random() < 0.22) sp = 'foule_08';
+          this.audio.speak(sp, { crowdReply: true });
+        }
+      }
+    }
+
+    if (this._streetSfxTimer === undefined) this._streetSfxTimer = 15 + Math.random() * 8;
+    this._streetSfxTimer -= dt;
+    if (this._streetSfxTimer <= 0) {
+      this._streetSfxTimer = 17 + Math.random() * 14;
+      if (!this.pendingChoice && this.audio) {
+        const r = Math.random();
+        if (r < 0.36) this.audio.sfx('sifflets', 0.28);
+        else if (r < 0.72 && st.cortege > 45) this.audio.sfx('tambour', 0.28);
+        else if (st.violence < 30 && st.cortege > 50) this.audio.sfx('fanfare', 0.2);
+      }
+    }
+
+    if (this._rnChantTimer === undefined) this._rnChantTimer = 85;
+    this._rnChantTimer -= dt;
+    if (this._rnChantTimer <= 0) {
+      this._rnChantTimer = 150 + Math.random() * 40;
+      if ((this.levelNum === 4 || this.levelNum === 5) && st.cortege >= 50 && st.violence >= 18) {
+        this.audio && this.audio.playContextRNChant && this.audio.playContextRNChant();
       }
     }
     this.banterTimer -= dt;
     if (this.banterTimer <= 0) {
       this.banterTimer = 27 + Math.random() * 10;
-      const pool = ['rene_03', 'rene_04', 'rene_07', 'rene_02', 'camille_03', 'piou_01', 'piou_05', 'piou_03', 'sacha_01', 'sacha_02'];
+      const pool = ['rene_03', 'rene_04', 'rene_07', 'rene_02', 'rene_06', 'rene_08', 'camille_03', 'camille_07', 'camille_08', 'piou_01', 'piou_05', 'piou_03', 'piou_08', 'sacha_01', 'sacha_02'];
       const pick = pool[Math.floor(Math.random() * pool.length)];
       this.audio && this.audio.speak(pick);
     }

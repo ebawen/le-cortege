@@ -3,8 +3,13 @@
 
 const CHANT_ROTATION = [
   'audio/music/chanson_on_est_la.mp3',
-  'audio/music/chanson_riviera.mp3',
-  'audio/music/chanson_on_ne_lache_rien.mp3',
+  'audio/music/bella_ciao.mp3',
+  'audio/music/chanson_deux_passions.mp3',
+];
+const CHANT_ROTATION_N5 = [
+  'audio/music/chanson_deux_passions.mp3',
+  'audio/music/chanson_on_est_la.mp3',
+  'audio/music/bella_ciao.mp3',
 ];
 
 import { computeDanger } from './danger.js';
@@ -45,6 +50,16 @@ export class AudioManager {
     this.chantIndex = 0;
     this.chantActive = false;
     this.cortegeUnified = false;
+    this.cortegeValue = 76;
+    this.levelNumMusic = 1;
+    this._contextSongActive = false;
+    this._contextSongCooldownAt = -1e9;
+    this._lastManualSloganAt = -1e9;
+    this._manualSloganSeq = 0;
+    this.batucada = new Audio();
+    this.batucada.loop = true;
+    this.batucada.volume = 0;
+    this._batucadaLoaded = false;
     this.currentLevelMusic = '';
     this.volumes = { master: 0.9, voice: 1.0, music: 0.8, sfx: 0.85 };
     this.muted = false;
@@ -142,7 +157,8 @@ export class AudioManager {
 
     // Anti-répétition d'un même MP3 : au moins 70 s avant de rejouer le même fichier (sauf maître/game over)
     const lastIdAt = this._playedAt.get(id) || 0;
-    if (!isMaster && now - lastIdAt < 70000) return null;
+    const repeatMs = (entry.character === 'foule' || opts.crowdReply || opts.manual) ? 14000 : 70000;
+    if (!isMaster && now - lastIdAt < repeatMs) return null;
 
     // Déjà en cours de lecture ou en attente : ne jamais doubler
     if ((this.current && this.current.entry.id === id) || this.queue.some(q => q.id === id)) return entry;
@@ -169,8 +185,28 @@ export class AudioManager {
 
     // Voix d'ambiance ou de personnage : JAMAIS de coupure de la voix en cours
     // Intervalle minimum entre deux prises de parole d'un même personnage : 10 s à l'écoute
+    if (opts.manual) {
+      this._lastManualSloganAt = now;
+      if (this.current && !this._isMasterCue(this.current.entry.id) && !/^choice_\d+$/.test(this.current.entry.id)) {
+        this._stopVoiceHard();
+        this.queue.length = 0;
+        this._playedAt.set(id, now);
+        this._playNow(entry, label, text);
+        return entry;
+      }
+      if (this.current || this._voiceBusy) {
+        this.queue = this.queue.filter(q => q.char !== 'foule');
+        if (this.queue.length < 2) this.queue.push({ id, label, text, at: now, char: ch });
+        return entry;
+      }
+      this._playedAt.set(id, now);
+      this._playNow(entry, label, text);
+      return entry;
+    }
+
     const lastCharAt = this._charLast.get(ch) || 0;
-    if (now - lastCharAt < 10000) return null;
+    const charGap = (ch === 'foule' || opts.crowdReply) ? 2800 : 10000;
+    if (now - lastCharAt < charGap) return null;
     // Une réplique du même personnage est déjà en attente dans la file -> on n'empile pas
     if (this.queue.some(q => q.char === ch)) return null;
 
@@ -411,6 +447,14 @@ export class AudioManager {
       const tC = safeVol((this._crowdBedTarget || 0) * this.volumes.sfx * this.volumes.master * mScale * (activeVoice ? 0.55 : 1), 0);
       this.crowdBed.volume = safeVol(this.crowdBed.volume + (tC - safeVol(this.crowdBed.volume, 0)) * k, 0);
     }
+    if (this.batucada) {
+      const calmFactor = Math.max(0, Math.min(1, ((this.cortegeValue || 0) - 38) / 40));
+      const hideBat = (this.chantActive || activeVoice || (this._urgentRatio || 0) > 0.3) ? 0 : 1;
+      const tB = safeVol(0.11 * calmFactor * hideBat * this.volumes.music * this.volumes.master * mScale, 0);
+      this.batucada.volume = safeVol(this.batucada.volume + (tB - safeVol(this.batucada.volume, 0)) * k, 0);
+      if (tB === 0 && this.batucada.volume < 0.004 && !this.batucada.paused) { try { this.batucada.pause(); } catch (e) {} }
+      else if (tB > 0.001 && this.batucada.paused) { this.batucada.play().catch(() => {}); }
+    }
   }
 
   speakCooldown(id, minGapSec = 20, opts = {}) {
@@ -426,6 +470,8 @@ export class AudioManager {
   }
 
   sfx(name, vol = 1, dist = 0) {
+    name = String(name || '').replace(/^sfx_/, '');
+    if (!name) return;
     const now = performance.now();
     const last = this.lastSfxAt.get(name) || 0;
     const cd = name === 'matraque' ? 210 : name === 'poubelle' ? 250 : 420;
@@ -448,8 +494,16 @@ export class AudioManager {
   }
 
   playLevelMusic(n) {
-    // Bande originale instrumentale dédiée pour les niveaux de marche (1-4), fin spécifique conservée (5)
-    const file = n === 5 ? 'audio/music/niveau5.mp3' : 'audio/music/bo_marche_urbaine.mp3';
+    // Une vraie bande-son instrumentale dédiée par niveau (1 à 5)
+    this.levelNumMusic = Math.max(1, Math.min(5, n || 1));
+    const file = `audio/music/niveau${this.levelNumMusic}.mp3`;
+    if (this.batucada && !this._batucadaLoaded) {
+      this._batucadaLoaded = true;
+      this.batucada.src = this.url('audio/sfx/batucada.mp3');
+      this.batucada.loop = true;
+      this.batucada.volume = 0;
+      this.batucada.play().catch(() => {});
+    }
     // Précharger la nappe d'urgence en sourdine (volume piloté par updateDanger/update) pour qu'elle soit prête instantanément
     if (this.musicUrgent && !this.musicUrgent.src) {
       this.musicUrgent.src = this.url('audio/music/bo_encerclement_urgence.mp3');
@@ -471,34 +525,92 @@ export class AudioManager {
     } else if (this.music.paused) {
       this.music.play().catch(() => {});
     }
+    if (this.music && !this._musicFallbackBound) {
+      this._musicFallbackBound = true;
+      this.music.onerror = () => {
+        if (!this._musicFallbackDone && this.currentLevelMusic && this.currentLevelMusic.indexOf('niveau') >= 0) {
+          this._musicFallbackDone = true;
+          this.music.src = this.url('audio/music/bo_marche_urbaine.mp3');
+          this.music.play().catch(() => {});
+        }
+      };
+    }
   }
 
   setCortegeUnity(cortege) {
-    const wasUnified = this.cortegeUnified;
-    if (cortege >= 55) this.cortegeUnified = true;
-    else if (cortege < 45) this.cortegeUnified = false;
-    if (this.cortegeUnified && !this.chantActive) this._startChant(wasUnified ? null : this.chantIndex);
+    this.cortegeValue = Number.isFinite(cortege) ? cortege : 0;
+    if (cortege > 50) this.cortegeUnified = true;
+    else if (cortege < 30) this.cortegeUnified = false;
+    if (this.cortegeUnified && !this.chantActive) this._startChant();
     else if (!this.cortegeUnified && this.chantActive) this._cutChant();
   }
 
+  _chantList() { return this.levelNumMusic === 5 ? CHANT_ROTATION_N5 : CHANT_ROTATION; }
+
   _startChant(forceIndex) {
+    const list = this._chantList();
     if (typeof forceIndex === 'number') this.chantIndex = forceIndex;
+    this.chantIndex = (this.chantIndex || 0) % list.length;
+    this._contextSongActive = false;
     this.chantActive = true;
-    this.chant.src = this.url(CHANT_ROTATION[this.chantIndex % CHANT_ROTATION.length]);
-    this.chant.volume = 0.34 * this.volumes.music * this.volumes.master;
+    this.chant.loop = false;
+    this.chant.src = this.url(list[this.chantIndex]);
+    this.chant.volume = 0.30 * this.volumes.music * this.volumes.master;
     this.chant.play().catch(() => {});
   }
 
   _nextChant() {
     if (!this.chantActive) return;
-    this.chantIndex = (this.chantIndex + 1) % CHANT_ROTATION.length;
-    this.chant.src = this.url(CHANT_ROTATION[this.chantIndex]);
+    this._contextSongActive = false;
+    this.chant.loop = false;
+    const list = this._chantList();
+    this.chantIndex = (this.chantIndex + 1) % list.length;
+    this.chant.src = this.url(list[this.chantIndex]);
     this.chant.play().catch(() => {});
   }
 
   _cutChant() {
     this.chantActive = false;
+    this._contextSongActive = false;
     try { this.chant.pause(); } catch (e) {}
+  }
+
+  _startChantSpecific(rel, loopIt = true) {
+    this.chantActive = true;
+    this._contextSongActive = false;
+    this.chant.loop = loopIt;
+    this.chant.src = this.url(rel);
+    this.chant.volume = 0.30 * this.volumes.music * this.volumes.master;
+    this.chant.play().catch(() => {});
+  }
+
+  triggerManualSlogan(levelNum = 1) {
+    if (this.muted) return false;
+    const now = performance.now();
+    if (now - (this._lastManualSloganAt || 0) < 3000) return false;
+    let pool = ['foule_01', 'foule_02', 'foule_03', 'foule_05', 'foule_06', 'foule_07', 'foule_04'];
+    if (levelNum === 1 || levelNum === 5) pool.push('foule_10');
+    this._manualSloganSeq = (this._manualSloganSeq || 0) + 1;
+    let pick = pool[(this._manualSloganSeq * 3 + Math.floor(Math.random() * pool.length)) % pool.length];
+    if ((levelNum === 4 || levelNum === 5) && (this._manualSloganSeq % 4 === 0)) {
+      pick = (this._manualSloganSeq % 8 === 0) ? 'foule_09' : 'foule_08';
+    }
+    if (!this.byId.get(pick)) pick = 'foule_01';
+    return !!this.speak(pick, { manual: true });
+  }
+
+  playContextRNChant() {
+    const now = performance.now();
+    if (!this.cortegeUnified || this._contextSongActive || now - (this._contextSongCooldownAt || -1e9) < 120000) return false;
+    this._contextSongCooldownAt = now;
+    this._contextSongActive = true;
+    this.chantActive = true;
+    try { this.chant.pause(); } catch (e) {}
+    this.chant.loop = false;
+    this.chant.src = this.url('audio/music/chanson_jeunesse_rn.mp3');
+    this.chant.volume = 0.30 * this.volumes.music * this.volumes.master;
+    this.chant.play().catch(() => {});
+    return true;
   }
 
   setDangerEnabled(on) { this.dangerEnabled = !!on; }
@@ -652,6 +764,8 @@ export class AudioManager {
     try { this.music.pause(); } catch (e) {}
     if (this.musicUrgent) { try { this.musicUrgent.pause(); } catch (e) {} this.musicUrgent.src = ''; this.musicUrgent.load(); }
     if (this.crowdBed) { try { this.crowdBed.pause(); } catch (e) {} }
+    if (this.batucada) { try { this.batucada.pause(); } catch (e) {} }
+    this._batucadaLoaded = false;
     this._urgentTarget = 0; this._urgentRatio = 0; this._crowdBedTarget = 0;
     this._cutChant();
     this.currentLevelMusic = '';
@@ -676,5 +790,6 @@ export class AudioManager {
     const aid = map[ending.title] || ending.audio || 'fin_rue';
     const entry = this.byId.get(aid);
     this.speak(aid, { subtitleText: (entry && entry.text) || ending.full });
+    if (this._startChantSpecific) this._startChantSpecific('audio/music/internationale.mp3', true);
   }
 }

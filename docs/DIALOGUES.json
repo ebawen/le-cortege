@@ -6,8 +6,8 @@
       "speaker": "Sacha",
       "text": "On lâche rien !",
       "audio": "audio/voices/sacha_01.mp3",
-      "duration": 1.068,
-      "context": "Cri de Sacha quand le cortège tient ou progresse."
+      "duration": 1.92,
+      "context": "Cri de ralliement"
     },
     {
       "id": "sacha_02",
@@ -15,8 +15,8 @@
       "speaker": "Sacha",
       "text": "Restez groupés !",
       "audio": "audio/voices/sacha_02.mp3",
-      "duration": 1.254,
-      "context": "Sacha rameute les manifestants quand Solidarité baisse."
+      "duration": 1.68,
+      "context": "Quand le cortège se disperse"
     },
     {
       "id": "sacha_03",
@@ -24,8 +24,8 @@
       "speaker": "Sacha",
       "text": "Gaz ! Gaz ! Couvrez-vous !",
       "audio": "audio/voices/sacha_03.mp3",
-      "duration": 1.718,
-      "context": "Déclenchement d’une zone de gaz lacrymogène proche."
+      "duration": 2.72,
+      "context": "Alerte gaz"
     },
     {
       "id": "sacha_04",
@@ -33,8 +33,8 @@
       "speaker": "Sacha",
       "text": "Ils reculent ! Avancez !",
       "audio": "audio/voices/sacha_04.mp3",
-      "duration": 1.672,
-      "context": "Les CRS passent en phase de repli."
+      "duration": 3.28,
+      "context": "Quand les CRS reculent"
     },
     {
       "id": "sacha_05",
@@ -42,8 +42,8 @@
       "speaker": "Sacha",
       "text": "Aidez-le ! Il est blessé !",
       "audio": "audio/voices/sacha_05.mp3",
-      "duration": 1.533,
-      "context": "Un manifestant blessé apparaît près du joueur."
+      "duration": 2.88,
+      "context": "Quand un manifestant tombe"
     },
     {
       "id": "sacha_06",
@@ -51,8 +51,8 @@
       "speaker": "Sacha",
       "text": "La rue est à nous !",
       "audio": "audio/voices/sacha_06.mp3",
-      "duration": 1.3,
-      "context": "Objectif de niveau accompli ou grande victoire de cortège."
+      "duration": 3.12,
+      "context": "Cri de victoire"
     },
     {
       "id": "sacha_07",
@@ -60,8 +60,8 @@
       "speaker": "Sacha",
       "text": "Putain, ils chargent !",
       "audio": "audio/voices/sacha_07.mp3",
-      "duration": 1.486,
-      "context": "Phase de charge des CRS."
+      "duration": 1.68,
+      "context": "Quand les CRS chargent"
     },
     {
       "id": "sacha_08",
@@ -69,8 +69,8 @@
       "speaker": "Sacha",
       "text": "Tenez la barricade !",
       "audio": "audio/voices/sacha_08.mp3",
-      "duration": 1.347,
-      "context": "Barricade construite ou tenue sous pression."
+      "duration": 1.68,
+      "context": "Défense"
     },
     {
       "id": "sacha_09",
@@ -78,17 +78,17 @@
       "speaker": "Sacha",
       "text": "On rentre à la préfecture !",
       "audio": "audio/voices/sacha_09.mp3",
-      "duration": 1.579,
-      "context": "Arrivée du niveau 5 vers la Préfecture."
+      "duration": 5.28,
+      "context": "Objectif final"
     },
     {
       "id": "sacha_10",
       "character": "sacha",
       "speaker": "Sacha",
-      "text": "Personne ne reste derrière ! On avance ensemble !",
+      "text": "Macron, t'es foutu, la jeunesse est dans la rue !",
       "audio": "audio/voices/sacha_10.mp3",
-      "duration": 2.461,
-      "context": "Cri de ralliement Espace réussi au QTE."
+      "duration": 3.68,
+      "context": "Slogan"
     },
     {
       "id": "camille_01",
@@ -96,8 +96,8 @@
       "speaker": "Camille",
       "text": "Sacha, calme-toi. On négocie.",
       "audio": "audio/voices/camille_01.mp3",
-      "duration": 2.136,
-      "context": "Camille intervient quand Violence monte fort."
+      "duration": 2.32,
+      "context": "Recadrage"
     },
     {
       "id": "camille_02",
@@ -105,8 +105,8 @@
       "speaker": "Camille",
       "text": "On ne casse pas. On bloque.",
       "audio": "audio/voices/camille_02.mp3",
-      "duration": 1.579,
-      "context": "Réaction de Camille à un lancer de projectile."
+      "duration": 2.16,
+      "context": "Doctrine syndicale"
     },
     {
       "id": "camille_03",
@@ -114,8 +114,8 @@
       "speaker": "Camille",
       "text": "Les gars, restez en tête de cortège.",
       "audio": "audio/voices/camille_03.mp3",
-      "duration": 2.415,
-      "context": "Camille encourage l’encadrement en tête."
+      "duration": 1.84,
+      "context": "Organisation"
     },
     {
       "id": "camille_04",
@@ -123,8 +123,8 @@
       "speaker": "Camille",
       "text": "Ça suffit ! On rentre.",
       "audio": "audio/voices/camille_04.mp3",
-      "duration": 1.625,
-      "context": "Camille somme de disperser quand Cortège est critique."
+      "duration": 1.52,
+      "context": "Fin de manif"
     },
     {
       "id": "camille_05",
@@ -132,8 +132,8 @@
       "speaker": "Camille",
       "text": "On a obtenu le tracé. Ne le gâchez pas.",
       "audio": "audio/voices/camille_05.mp3",
-      "duration": 2.833,
-      "context": "Rappel de tracé sur Grande Rue ou Pont Battant."
+      "duration": 2.32,
+      "context": "À Besançon, 17 novembre"
     },
     {
       "id": "camille_06",
@@ -141,8 +141,8 @@
       "speaker": "Camille",
       "text": "Vous êtes en train de perdre la rue.",
       "audio": "audio/voices/camille_06.mp3",
-      "duration": 2.09,
-      "context": "Alerte de Camille quand Cortège passe sous 35."
+      "duration": 2.08,
+      "context": "Quand le cortège se disperse"
     },
     {
       "id": "rene_01",
@@ -150,8 +150,8 @@
       "speaker": "Le Grand René",
       "text": "De mon temps, on gazait pas les quartiers.",
       "audio": "audio/voices/rene_01.mp3",
-      "duration": 2.32,
-      "context": "Réplique du Grand René lors des gaz."
+      "duration": 2.4,
+      "context": "Nostalgie"
     },
     {
       "id": "rene_02",
@@ -159,8 +159,8 @@
       "speaker": "Le Grand René",
       "text": "Les jeunes, vous avez raison. Mais faut tenir.",
       "audio": "audio/voices/rene_02.mp3",
-      "duration": 3.28,
-      "context": "René aux jeunes manifestants avant une tenue de place."
+      "duration": 2.56,
+      "context": "Sagesse"
     },
     {
       "id": "rene_03",
@@ -168,8 +168,8 @@
       "speaker": "Le Grand René",
       "text": "Moi, j'ai connu 68. Vous, vous avez 2026.",
       "audio": "audio/voices/rene_03.mp3",
-      "duration": 4.08,
-      "context": "René parlant à Sacha pendant le cortège."
+      "duration": 4.32,
+      "context": "Comparaison"
     },
     {
       "id": "rene_04",
@@ -177,8 +177,8 @@
       "speaker": "Le Grand René",
       "text": "Une bière après, ça vous dit ?",
       "audio": "audio/voices/rene_04.mp3",
-      "duration": 1.52,
-      "context": "René détend l’atmosphère quand Solidarité est haute."
+      "duration": 1.68,
+      "context": "Détente"
     },
     {
       "id": "rene_05",
@@ -186,8 +186,8 @@
       "speaker": "Le Grand René",
       "text": "Ils reculent. Mais ils reviennent toujours.",
       "audio": "audio/voices/rene_05.mp3",
-      "duration": 2.96,
-      "context": "Après un repli des CRS."
+      "duration": 3.36,
+      "context": "Lucidité"
     },
     {
       "id": "rene_06",
@@ -195,8 +195,8 @@
       "speaker": "Le Grand René",
       "text": "Ne frappez pas un flic qui a peur.",
       "audio": "audio/voices/rene_06.mp3",
-      "duration": 2.08,
-      "context": "René avertit avant une charge ou au choix moral du CRS."
+      "duration": 2.48,
+      "context": "Choix moral"
     },
     {
       "id": "rene_07",
@@ -204,71 +204,71 @@
       "speaker": "Le Grand René",
       "text": "La rue, c'est comme la mer. Faut savoir la tenir.",
       "audio": "audio/voices/rene_07.mp3",
-      "duration": 3.12,
-      "context": "Métaphore du Grand René en tête de cortège."
+      "duration": 3.28,
+      "context": "Métaphore"
     },
     {
       "id": "piou_01",
       "character": "piou",
-      "speaker": "Les Piou-Piou",
+      "speaker": "Piou-Piou",
       "text": "On casse tout !",
       "audio": "audio/voices/piou_01.mp3",
-      "duration": 1.22,
-      "context": "Les jeunes casseurs s’échauffent."
+      "duration": 1.28,
+      "context": "Chaos"
     },
     {
       "id": "piou_02",
       "character": "piou",
-      "speaker": "Les Piou-Piou",
+      "speaker": "Piou-Piou",
       "text": "Mortiers ! Mortiers !",
       "audio": "audio/voices/piou_02.mp3",
-      "duration": 1.84,
-      "context": "Les Piou-Piou réclament des mortiers ou lancent."
+      "duration": 1.92,
+      "context": "Projectiles"
     },
     {
       "id": "piou_03",
       "character": "piou",
-      "speaker": "Les Piou-Piou",
+      "speaker": "Piou-Piou",
       "text": "Ils sont à nous !",
       "audio": "audio/voices/piou_03.mp3",
-      "duration": 1.07,
-      "context": "Charge manifestante réussie."
+      "duration": 1.04,
+      "context": "Charge"
     },
     {
       "id": "piou_04",
       "character": "piou",
-      "speaker": "Les Piou-Piou",
+      "speaker": "Piou-Piou",
       "text": "Vas-y, lance !",
       "audio": "audio/voices/piou_04.mp3",
-      "duration": 1.15,
-      "context": "Encouragement à lancer un projectile."
+      "duration": 1.44,
+      "context": "Encouragement"
     },
     {
       "id": "piou_05",
       "character": "piou",
-      "speaker": "Les Piou-Piou",
+      "speaker": "Piou-Piou",
       "text": "Regarde ce connard de flic !",
       "audio": "audio/voices/piou_05.mp3",
-      "duration": 1.84,
-      "context": "Provocation des Piou-Piou face aux CRS."
+      "duration": 1.68,
+      "context": "Provocation"
     },
     {
       "id": "piou_06",
       "character": "piou",
-      "speaker": "Les Piou-Piou",
+      "speaker": "Piou-Piou",
       "text": "On se tire ! On se tire !",
       "audio": "audio/voices/piou_06.mp3",
-      "duration": 1.68,
-      "context": "Piou-Piou quand le Cortège se disperse ou gaz intense."
+      "duration": 1.84,
+      "context": "Repli"
     },
     {
       "id": "piou_07",
       "character": "piou",
-      "speaker": "Les Piou-Piou",
+      "speaker": "Piou-Piou",
       "text": "Putain, ils ont sorti les LBD !",
       "audio": "audio/voices/piou_07.mp3",
-      "duration": 2.3,
-      "context": "Déclenchement des tirs de LBD par les CRS."
+      "duration": 1.76,
+      "context": "Alerte"
     },
     {
       "id": "crs_01",
@@ -276,8 +276,8 @@
       "speaker": "CRS (radio)",
       "text": "Dispositif en place.",
       "audio": "audio/voices/crs_01.mp3",
-      "duration": 1.54,
-      "context": "Installation initiale du cordon CRS."
+      "duration": 1.28,
+      "context": "Déploiement"
     },
     {
       "id": "crs_02",
@@ -285,8 +285,8 @@
       "speaker": "CRS (radio)",
       "text": "Circulez.",
       "audio": "audio/voices/crs_02.mp3",
-      "duration": 0.82,
-      "context": "CRS en position défensive."
+      "duration": 1.76,
+      "context": "Ordre"
     },
     {
       "id": "crs_03",
@@ -294,8 +294,8 @@
       "speaker": "CRS (radio)",
       "text": "On a des ordres.",
       "audio": "audio/voices/crs_03.mp3",
-      "duration": 1.06,
-      "context": "CRS position défensive sous pression."
+      "duration": 1.44,
+      "context": "Justification"
     },
     {
       "id": "crs_04",
@@ -303,8 +303,8 @@
       "speaker": "CRS (radio)",
       "text": "Chargez.",
       "audio": "audio/voices/crs_04.mp3",
-      "duration": 0.82,
-      "context": "Capitaine CRS donnant l’ordre de charge."
+      "duration": 0.72,
+      "context": "Ordre de charge"
     },
     {
       "id": "crs_05",
@@ -312,8 +312,8 @@
       "speaker": "CRS (radio)",
       "text": "Gaz.",
       "audio": "audio/voices/crs_05.mp3",
-      "duration": 0.82,
-      "context": "Ordre radio de tir de lacrymos."
+      "duration": 0.64,
+      "context": "Ordre de tir"
     },
     {
       "id": "crs_06",
@@ -321,8 +321,8 @@
       "speaker": "CRS (radio)",
       "text": "Repliez.",
       "audio": "audio/voices/crs_06.mp3",
-      "duration": 0.9,
-      "context": "Ordre de repli du dispositif CRS."
+      "duration": 1.2,
+      "context": "Repli"
     },
     {
       "id": "crs_07",
@@ -330,8 +330,8 @@
       "speaker": "CRS (radio)",
       "text": "Ils sont trop nombreux.",
       "audio": "audio/voices/crs_07.mp3",
-      "duration": 1.38,
-      "context": "CRS en difficulté face au nombre."
+      "duration": 1.2,
+      "context": "Détresse"
     },
     {
       "id": "crs_08",
@@ -339,8 +339,8 @@
       "speaker": "CRS (radio)",
       "text": "Demandons renforts.",
       "audio": "audio/voices/crs_08.mp3",
-      "duration": 1.38,
-      "context": "CRS demandant des renforts quand Violence monte."
+      "duration": 1.04,
+      "context": "Détresse"
     },
     {
       "id": "crs_09",
@@ -348,8 +348,8 @@
       "speaker": "CRS (radio)",
       "text": "Manifestation interdite. Dispersion.",
       "audio": "audio/voices/crs_09.mp3",
-      "duration": 2.9,
-      "context": "Annonce radio de dispersion."
+      "duration": 3.04,
+      "context": "Annonce"
     },
     {
       "id": "berthelot_01",
@@ -357,8 +357,8 @@
       "speaker": "Mme Berthelot",
       "text": "Je vous rappelle.",
       "audio": "audio/voices/berthelot_01.mp3",
-      "duration": 0.96,
-      "context": "Mme Berthelot ouvre sa prise de parole officielle."
+      "duration": 1.44,
+      "context": "Évitement"
     },
     {
       "id": "berthelot_02",
@@ -366,8 +366,8 @@
       "speaker": "Mme Berthelot",
       "text": "On étudie la question.",
       "audio": "audio/voices/berthelot_02.mp3",
-      "duration": 1.36,
-      "context": "Réponse évasive de Mme Berthelot."
+      "duration": 1.84,
+      "context": "Évitement"
     },
     {
       "id": "berthelot_03",
@@ -375,26 +375,26 @@
       "speaker": "Mme Berthelot",
       "text": "Ce n'est pas de notre compétence.",
       "audio": "audio/voices/berthelot_03.mp3",
-      "duration": 1.84,
-      "context": "Renvoi de compétence de Mme Berthelot."
+      "duration": 2.32,
+      "context": "Évitement"
     },
     {
       "id": "berthelot_04",
       "character": "berthelot",
       "speaker": "Mme Berthelot",
-      "text": "Le préfet gère le maintien de l’ordre.",
+      "text": "Le préfet gère le maintien de l'ordre.",
       "audio": "audio/voices/berthelot_04.mp3",
-      "duration": 2.32,
-      "context": "Mme Berthelot renvoie au préfet."
+      "duration": 3.68,
+      "context": "Évitement"
     },
     {
       "id": "berthelot_05",
       "character": "berthelot",
       "speaker": "Mme Berthelot",
-      "text": "Aucune œuvre n’a été retirée.",
+      "text": "Aucune œuvre n'a été retirée.",
       "audio": "audio/voices/berthelot_05.mp3",
-      "duration": 1.76,
-      "context": "Mme Berthelot dément la polémique."
+      "duration": 2.64,
+      "context": "Démenti"
     },
     {
       "id": "berthelot_06",
@@ -402,44 +402,44 @@
       "speaker": "Mme Berthelot",
       "text": "C'est une polémique mensongère.",
       "audio": "audio/voices/berthelot_06.mp3",
-      "duration": 1.92,
-      "context": "Mme Berthelot termine son démenti."
+      "duration": 3.52,
+      "context": "Démenti"
     },
     {
       "id": "prefet_01",
       "character": "prefet",
-      "speaker": "Le préfet",
+      "speaker": "Le Préfet",
       "text": "Tout rassemblement est interdit dans La Boucle.",
       "audio": "audio/voices/prefet_01.mp3",
-      "duration": 2.59,
-      "context": "Message officiel du préfet par haut-parleur."
+      "duration": 2.08,
+      "context": "Arrêté"
     },
     {
       "id": "prefet_02",
       "character": "prefet",
-      "speaker": "Le préfet",
-      "text": "Les forces de l’ordre sont déployées.",
+      "speaker": "Le Préfet",
+      "text": "Les forces de l'ordre sont déployées.",
       "audio": "audio/voices/prefet_02.mp3",
-      "duration": 2.11,
-      "context": "Annonce préfectorale de déploiement."
+      "duration": 2.48,
+      "context": "Déploiement"
     },
     {
       "id": "prefet_03",
       "character": "prefet",
-      "speaker": "Le préfet",
+      "speaker": "Le Préfet",
       "text": "La manifestation est interdite.",
       "audio": "audio/voices/prefet_03.mp3",
-      "duration": 2.2,
-      "context": "Réitération préfectorale."
+      "duration": 2.32,
+      "context": "Interdiction"
     },
     {
       "id": "prefet_04",
       "character": "prefet",
-      "speaker": "Le préfet",
+      "speaker": "Le Préfet",
       "text": "Dispersion immédiate.",
       "audio": "audio/voices/prefet_04.mp3",
-      "duration": 1.71,
-      "context": "Ordre préfectoral final de dispersion."
+      "duration": 1.36,
+      "context": "Ordre"
     },
     {
       "id": "foule_01",
@@ -447,8 +447,8 @@
       "speaker": "La foule",
       "text": "On est là ! On est là !",
       "audio": "audio/voices/foule_01.mp3",
-      "duration": 2.0,
-      "context": "Slogan scandé par le cortège uni."
+      "duration": 2.822,
+      "context": "Chant"
     },
     {
       "id": "foule_02",
@@ -456,8 +456,8 @@
       "speaker": "La foule",
       "text": "La rue est à nous !",
       "audio": "audio/voices/foule_02.mp3",
-      "duration": 1.61,
-      "context": "Slogan de la foule."
+      "duration": 3.047,
+      "context": "Cri"
     },
     {
       "id": "foule_03",
@@ -465,8 +465,8 @@
       "speaker": "La foule",
       "text": "On lâche rien !",
       "audio": "audio/voices/foule_03.mp3",
-      "duration": 1.52,
-      "context": "Slogan de tenue."
+      "duration": 2.31,
+      "context": "Cri"
     },
     {
       "id": "foule_04",
@@ -474,8 +474,8 @@
       "speaker": "La foule",
       "text": "Non à la réforme !",
       "audio": "audio/voices/foule_04.mp3",
-      "duration": 1.69,
-      "context": "Slogan revendicatif."
+      "duration": 3.101,
+      "context": "Cri"
     },
     {
       "id": "foule_05",
@@ -483,8 +483,8 @@
       "speaker": "La foule",
       "text": "Résistance ! Résistance !",
       "audio": "audio/voices/foule_05.mp3",
-      "duration": 2.53,
-      "context": "Slogan de résistance."
+      "duration": 3.985,
+      "context": "Cri"
     },
     {
       "id": "foule_06",
@@ -492,8 +492,8 @@
       "speaker": "La foule",
       "text": "La Boucle est à nous !",
       "audio": "audio/voices/foule_06.mp3",
-      "duration": 1.46,
-      "context": "Slogan de fin sur La Boucle."
+      "duration": 2.822,
+      "context": "Cri local"
     },
     {
       "id": "narr_titre",
@@ -1518,6 +1518,141 @@
       "text": "Cinq et quatre compris. Les pots de terre cuite sont trop lourds pour nous gêner, on bloque l'accès du perron.",
       "audio": "audio/voices_live/radio_02_2.mp3",
       "duration": 8.4
+    },
+    {
+      "id": "sacha_11",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "La jeunesse emmerde le Front national !",
+      "audio": "audio/voices/sacha_11.mp3",
+      "duration": 3.28,
+      "context": "Slogan anti-RN"
+    },
+    {
+      "id": "sacha_12",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Siamo tutti antifascisti !",
+      "audio": "audio/voices/sacha_12.mp3",
+      "duration": 3.04,
+      "context": "Slogan antifasciste"
+    },
+    {
+      "id": "sacha_13",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "On est là ! On est là !",
+      "audio": "audio/voices/sacha_13.mp3",
+      "duration": 2.48,
+      "context": "Chant"
+    },
+    {
+      "id": "sacha_14",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Le centre est à nous !",
+      "audio": "audio/voices/sacha_14.mp3",
+      "duration": 2.08,
+      "context": "À Besançon, hors tracé"
+    },
+    {
+      "id": "sacha_15",
+      "character": "sacha",
+      "speaker": "Sacha",
+      "text": "Y'en a ras-le-bol de ces guignols !",
+      "audio": "audio/voices/sacha_15.mp3",
+      "duration": 5.04,
+      "context": "Devant la préfecture"
+    },
+    {
+      "id": "camille_07",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "Le préfet ne répondra pas. On le sait.",
+      "audio": "audio/voices/camille_07.mp3",
+      "duration": 2.4,
+      "context": "Running gag"
+    },
+    {
+      "id": "camille_08",
+      "character": "camille",
+      "speaker": "Camille",
+      "text": "On tient. On ne lâche rien.",
+      "audio": "audio/voices/camille_08.mp3",
+      "duration": 2.24,
+      "context": "Encouragement"
+    },
+    {
+      "id": "rene_08",
+      "character": "rene",
+      "speaker": "Le Grand René",
+      "text": "Macron, c'est pas la rue qu'il entend. C'est les actionnaires.",
+      "audio": "audio/voices/rene_08.mp3",
+      "duration": 4.48,
+      "context": "Politique"
+    },
+    {
+      "id": "piou_08",
+      "character": "piou",
+      "speaker": "Piou-Piou",
+      "text": "Le RN, on les attend.",
+      "audio": "audio/voices/piou_08.mp3",
+      "duration": 1.76,
+      "context": "Anti-RN"
+    },
+    {
+      "id": "crs_10",
+      "character": "crs",
+      "speaker": "CRS (radio)",
+      "text": "On fait notre boulot.",
+      "audio": "audio/voices/crs_10.mp3",
+      "duration": 0.96,
+      "context": "Justification"
+    },
+    {
+      "id": "prefet_05",
+      "character": "prefet",
+      "speaker": "Le Préfet",
+      "text": "L'ordre républicain sera maintenu.",
+      "audio": "audio/voices/prefet_05.mp3",
+      "duration": 2.56,
+      "context": "Rhétorique"
+    },
+    {
+      "id": "foule_07",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Macron, t'es foutu, la jeunesse est dans la rue !",
+      "audio": "audio/voices/foule_07.mp3",
+      "duration": 5.097,
+      "context": "Slogan"
+    },
+    {
+      "id": "foule_08",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "La jeunesse emmerde le Front national !",
+      "audio": "audio/voices/foule_08.mp3",
+      "duration": 3.782,
+      "context": "Slogan anti-RN"
+    },
+    {
+      "id": "foule_09",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Siamo tutti antifascisti !",
+      "audio": "audio/voices/foule_09.mp3",
+      "duration": 2.822,
+      "context": "Slogan antifasciste"
+    },
+    {
+      "id": "foule_10",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Le centre est à nous !",
+      "audio": "audio/voices/foule_10.mp3",
+      "duration": 2.625,
+      "context": "Slogan bisontin"
     }
   ],
   "levels": [
