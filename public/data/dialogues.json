@@ -1653,6 +1653,204 @@
       "audio": "audio/voices/foule_10.mp3",
       "duration": 2.625,
       "context": "Slogan bisontin"
+    },
+    {
+      "id": "foule_15",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Justice pour Nahel !",
+      "audio": "audio/voices/foule_15.mp3",
+      "duration": 2.605,
+      "context": "Justice Nahel"
+    },
+    {
+      "id": "foule_14",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "On n'oublie pas, on ne pardonne pas !",
+      "audio": "audio/voices/foule_14.mp3",
+      "duration": 4.209,
+      "context": "Paris nov 2026"
+    },
+    {
+      "id": "foule_13",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Y'en a ras-le-bol de ces guignols !",
+      "audio": "audio/voices/foule_13.mp3",
+      "duration": 5.005,
+      "context": "Préfecture du Doubs"
+    },
+    {
+      "id": "foule_12",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Même si Macron ne le veut pas, nous on est là !",
+      "audio": "audio/voices/foule_12.mp3",
+      "duration": 4.297,
+      "context": "Anti-Macron"
+    },
+    {
+      "id": "foule_11",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "La rue est à qui ? À nous, à nous !",
+      "audio": "audio/voices/foule_11.mp3",
+      "duration": 5.782,
+      "context": "Scanné Paris nov 2026"
+    },
+    {
+      "id": "foule_16",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Justice pour Adama !",
+      "audio": "audio/voices/foule_16.mp3",
+      "duration": 3.329,
+      "context": "Justice Adama"
+    },
+    {
+      "id": "foule_17",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Non au permis de tuer !",
+      "audio": "audio/voices/foule_17.mp3",
+      "duration": 3.505,
+      "context": "Stop violences d'État"
+    },
+    {
+      "id": "foule_19",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Le bac, pas la BAC !",
+      "audio": "audio/voices/foule_19.mp3",
+      "duration": 2.24,
+      "context": "Lycéens Besançon"
+    },
+    {
+      "id": "foule_20",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Pour une augmentation générale des salaires !",
+      "audio": "audio/voices/foule_20.mp3",
+      "duration": 3.569,
+      "context": "Banderole CGT Besançon"
+    },
+    {
+      "id": "foule_18",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "La retraite à 60 ans on s'est battus pour la gagner, on se battra pour la garder !",
+      "audio": "audio/voices/foule_18.mp3",
+      "duration": 7.585,
+      "context": "Montpellier nov 2026"
+    },
+    {
+      "id": "foule_21",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "On en a marre de ce gouvernement !",
+      "audio": "audio/voices/foule_21.mp3",
+      "duration": 4.129,
+      "context": "Guingamp nov 2026"
+    },
+    {
+      "id": "foule_22",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "La colère est immense et n'arrête pas de grandir !",
+      "audio": "audio/voices/foule_22.mp3",
+      "duration": 4.429,
+      "context": "Guingamp nov 2026"
+    },
+    {
+      "id": "foule_23",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Nos vies valent plus que leurs profits !",
+      "audio": "audio/voices/foule_23.mp3",
+      "duration": 5.069,
+      "context": "Slogan anticapitaliste"
+    },
+    {
+      "id": "foule_24",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Taxez les riches !",
+      "audio": "audio/voices/foule_24.mp3",
+      "duration": 3.13,
+      "context": "Slogan anticapitaliste"
+    },
+    {
+      "id": "foule_25",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Le monde n'est pas à vendre !",
+      "audio": "audio/voices/foule_25.mp3",
+      "duration": 4.262,
+      "context": "Slogan anticapitaliste"
+    },
+    {
+      "id": "foule_26",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Grève générale ! Grève générale !",
+      "audio": "audio/voices/foule_26.mp3",
+      "duration": 4.851,
+      "context": "Slogan ouvrier"
+    },
+    {
+      "id": "foule_29",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Fashion mais pas facho !",
+      "audio": "audio/voices/foule_29.mp3",
+      "duration": 2.228,
+      "context": "Bordeaux 2026"
+    },
+    {
+      "id": "foule_28",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Jeunesse fâchée, pas facho !",
+      "audio": "audio/voices/foule_28.mp3",
+      "duration": 4.849,
+      "context": "Bordeaux 2026"
+    },
+    {
+      "id": "foule_30",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Marine, rends l'argent !",
+      "audio": "audio/voices/foule_30.mp3",
+      "duration": 3.565,
+      "context": "Bordeaux 2026"
+    },
+    {
+      "id": "foule_31",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Fuck le RN !",
+      "audio": "audio/voices/foule_31.mp3",
+      "duration": 4.844,
+      "context": "Bordeaux 2026"
+    },
+    {
+      "id": "foule_32",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "Montpel, Montpel, antifa !",
+      "audio": "audio/voices/foule_32.mp3",
+      "duration": 3.68,
+      "context": "Montpellier nov 2026"
+    },
+    {
+      "id": "foule_27",
+      "character": "foule",
+      "speaker": "La foule",
+      "text": "On fait caca, caca, caca sur Bardella, on fait pipi, pipi, pipi sur les nazis, on fait popo, popo, popo sur les fachos !",
+      "audio": "audio/voices/foule_27.mp3",
+      "duration": 12.145,
+      "context": "Comptine Orléans viral 2026"
     }
   ],
   "levels": [

@@ -3,13 +3,18 @@
 
 const CHANT_ROTATION = [
   'audio/music/chanson_on_est_la.mp3',
+  'audio/music/chanson_antifasciste_rn.mp3',
+  'audio/music/chanson_anticapitaliste.mp3',
+  'audio/music/chanson_macron_guignols.mp3',
+  'audio/music/chanson_jeunesse_rn.mp3',
   'audio/music/bella_ciao.mp3',
-  'audio/music/chanson_deux_passions.mp3',
 ];
 const CHANT_ROTATION_N5 = [
   'audio/music/chanson_deux_passions.mp3',
+  'audio/music/chanson_antifasciste_rn.mp3',
+  'audio/music/chanson_macron_guignols.mp3',
+  'audio/music/chanson_anticapitaliste.mp3',
   'audio/music/chanson_on_est_la.mp3',
-  'audio/music/bella_ciao.mp3',
 ];
 
 import { computeDanger } from './danger.js';
@@ -587,15 +592,19 @@ export class AudioManager {
   triggerManualSlogan(levelNum = 1) {
     if (this.muted) return false;
     const now = performance.now();
-    if (now - (this._lastManualSloganAt || 0) < 3000) return false;
-    let pool = ['foule_01', 'foule_02', 'foule_03', 'foule_05', 'foule_06', 'foule_07', 'foule_04'];
-    if (levelNum === 1 || levelNum === 5) pool.push('foule_10');
+    if (now - (this._lastManualSloganAt || -1e9) < 2800) return false;
+    // Trois familles en rotation équilibrée sur Espace : anti-Macron/gouvernement, anti-RN/antifasciste, anticapitaliste/social
+    const pools = [
+      ['foule_07', 'foule_12', 'foule_11', 'foule_13', 'foule_14', 'foule_21', 'foule_17', 'foule_15', 'foule_01', 'foule_02'],
+      ['foule_08', 'foule_09', 'foule_27', 'foule_28', 'foule_30', 'foule_31', 'foule_29'],
+      ['foule_23', 'foule_24', 'foule_25', 'foule_26', 'foule_18', 'foule_20'],
+    ];
     this._manualSloganSeq = (this._manualSloganSeq || 0) + 1;
-    let pick = pool[(this._manualSloganSeq * 3 + Math.floor(Math.random() * pool.length)) % pool.length];
-    if ((levelNum === 4 || levelNum === 5) && (this._manualSloganSeq % 4 === 0)) {
-      pick = (this._manualSloganSeq % 8 === 0) ? 'foule_09' : 'foule_08';
-    }
-    if (!this.byId.get(pick)) pick = 'foule_01';
+    const famIdx = (this._manualSloganSeq - 1) % 3;
+    const fam = pools[famIdx].filter(id => this.byId.get(id));
+    let pick = fam.length ? fam[Math.floor(Math.random() * fam.length)] : 'foule_01';
+    if (pick === this._lastManualPick && fam.length > 1) pick = fam[(fam.indexOf(pick) + 1) % fam.length];
+    this._lastManualPick = pick;
     return !!this.speak(pick, { manual: true });
   }
 

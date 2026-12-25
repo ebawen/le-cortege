@@ -55,7 +55,7 @@ const CHOICE_SCHEDULE = {
   5: { 2: 5 },              // N5 : choix 6 gendarme apeuré face à la grille
 };
 
-const slogans = ['foule_01', 'foule_02', 'foule_03', 'foule_04', 'foule_05', 'foule_06', 'foule_07', 'foule_09', 'foule_10'];
+const slogans = ['foule_01', 'foule_02', 'foule_03', 'foule_07', 'foule_09', 'foule_10', 'foule_11', 'foule_12', 'foule_13', 'foule_14', 'foule_17', 'foule_18', 'foule_20', 'foule_21', 'foule_23', 'foule_24', 'foule_25', 'foule_26', 'foule_28'];
 const berthelotLines = ['berthelot_01', 'berthelot_02', 'berthelot_03', 'berthelot_04', 'berthelot_05', 'berthelot_06'];
 const prefetLines = ['prefet_01', 'prefet_02', 'prefet_03', 'prefet_04'];
 
@@ -952,12 +952,10 @@ export class Simulation {
     // Chants de la foule quand le cortège est uni + banter entre personnages
     this.sloganTimer -= dt;
     if (this.sloganTimer <= 0 && this.phaseProgress < 0.94 && !this.pendingChoice) {
-      this.sloganTimer = 21 + Math.random() * 11;
-      if (st.cortege > 70 && this.audio) {
-        const pairs = [['sacha_13', 'foule_01'], ['sacha_10', 'foule_07'], ['sacha_12', 'foule_09'], ['sacha_14', 'foule_10']];
-        if (this.levelNum === 4 || this.levelNum === 5) pairs.push(['sacha_11', 'foule_08']);
-        if (this.levelNum === 5) pairs.push(['sacha_15', 'foule_06']);
-        if (Math.random() < 0.48) {
+      this.sloganTimer = 15 + Math.random() * 9;
+      if (st.cortege >= 65 && this.audio) {
+        const pairs = [['sacha_13', 'foule_01'], ['sacha_13', 'foule_12'], ['sacha_10', 'foule_07'], ['sacha_10', 'foule_21'], ['sacha_12', 'foule_09'], ['sacha_14', 'foule_10'], ['sacha_11', 'foule_08'], ['sacha_15', 'foule_13']];
+        if (Math.random() < 0.45) {
           const pr = pairs[Math.floor(Math.random() * pairs.length)];
           const ok = this.audio.speak(pr[0]);
           const delaySec = Math.max(2.0, (ok && ok.duration ? ok.duration : 2.4)) + 0.45;
@@ -965,8 +963,12 @@ export class Simulation {
             if (!this.ended && !this.paused && this.state.cortege > 50) this.audio && this.audio.speak(pr[1], { crowdReply: true });
           });
         } else {
-          let sp = slogans[Math.floor(Math.random() * slogans.length)];
-          if ((this.levelNum === 4 || this.levelNum === 5) && Math.random() < 0.22) sp = 'foule_08';
+          // Alterner aussi les chants anti-RN et anticapitalistes dans les slogans automatiques
+          let sp;
+          const r = Math.random();
+          if (r < 0.22) sp = ['foule_08', 'foule_27', 'foule_30', 'foule_31'][Math.floor(Math.random() * 4)];
+          else if (r < 0.46) sp = ['foule_23', 'foule_24', 'foule_25', 'foule_18'][Math.floor(Math.random() * 4)];
+          else sp = slogans[Math.floor(Math.random() * slogans.length)];
           this.audio.speak(sp, { crowdReply: true });
         }
       }
