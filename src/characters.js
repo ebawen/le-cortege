@@ -14,11 +14,11 @@ export const MODEL_SPECS = [
 ];
 
 const ALLY_KEYS = [
-  'Male_Adult_02.low', 'Female_Adult_01.low', 'Male_Adult_04.low', 'Female_Adult_07.low',
-  'Male_Adult_02.low', 'Male_Adult_13.low', 'Female_Adult_07.low', 'Male_Adult_04.low',
+  'Male_Adult_05.mid', 'Female_Adult_01.low', 'Male_Adult_02.low', 'Female_Adult_07.low',
+  'Male_Adult_04.low', 'Male_Adult_13.low', 'Male_Adult_12.low', 'Female_Adult_01.low',
 ];
 const CRASH_KEYS = ['Male_Adult_12.low', 'Male_Adult_13.low'];
-const CRS_KEYS = ['Police_Male_03.low', 'Police_Male_02.low', 'Police_Male_03.low', 'Police_Male_02.low'];
+const CRS_KEYS = ['Police_Male_03.low', 'Police_Male_02.low', 'Police_Male_06.low', 'Police_Female_01.low'];
 
 export function findWalkPoint(nav, x, z, rMax = 90) {
   if (nav.isWalkable(x, z, false)) return { x, z };
@@ -87,8 +87,13 @@ export class CharacterSystem {
     this.geoFilter.rotateZ(Math.PI / 2);
     this.geoArmband = new THREE.CylinderGeometry(0.068, 0.068, 0.085, 12);
     this.geoBackpack = new THREE.BoxGeometry(0.31, 0.42, 0.17);
-    this.blobGeo = new THREE.CircleGeometry(0.30, 16);
-    this.blobMat = new THREE.MeshBasicMaterial({ color: 0x0c0d0f, transparent: true, opacity: 0.24, depthWrite: false });
+    this.blobGeo = new THREE.CircleGeometry(0.36, 24);
+    const bc = document.createElement('canvas'); bc.width = bc.height = 128;
+    const bg = bc.getContext('2d'); const grd = bg.createRadialGradient(64, 64, 3, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(8,9,12,0.5)'); grd.addColorStop(0.45, 'rgba(8,9,12,0.2)'); grd.addColorStop(1, 'rgba(8,9,12,0)');
+    bg.fillStyle = grd; bg.fillRect(0, 0, 128, 128);
+    this.blobTex = new THREE.CanvasTexture(bc);
+    this.blobMat = new THREE.MeshBasicMaterial({ map: this.blobTex, transparent: true, depthWrite: false, opacity: 0.38 });
   }
 
   _makeMaskGroup() {
@@ -166,7 +171,7 @@ export class CharacterSystem {
       const dot = spec.lastIndexOf('.');
       const id = spec.slice(0, dot), lod = spec.slice(dot + 1);
       try {
-        const av = await loadAvatar(`avatars/models/${id}.${lod}.glb`, { loader });
+        const av = await loadAvatar(`avatars/models/${id}.${lod}.glb?v=190`, { loader });
         av.scene.traverse(o => { if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; o.receiveShadow = true; } });
         av.scene.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(av.scene);
@@ -190,7 +195,8 @@ export class CharacterSystem {
       if (i === 0) { spec = 'Business_Female_02.mid'; role = 'camille'; }
       else if (i === 1) { spec = 'Male_Adult_20.mid'; role = 'rene'; }
       else if (i < 5) { spec = ALLY_KEYS[(i + 1) % ALLY_KEYS.length]; role = 'piou'; }
-      const a = this.spawnActor(spec, role === 'rene' ? 1.77 : TARGET_H, role === 'camille' ? 'camille' : role === 'rene' ? 'rene' : '');
+      const hVar = role === 'civil' ? (((i * 11) % 9) - 4) * 0.017 : 0;
+      const a = this.spawnActor(spec, (role === 'rene' ? 1.77 : TARGET_H) + hVar, role === 'camille' ? 'camille' : role === 'rene' ? 'rene' : '');
       a.dress.mask.visible = false;
       a.role = role;
       a.holder.visible = false;
@@ -201,8 +207,8 @@ export class CharacterSystem {
     // Pool CRS (28 skinnés équipés)
     for (let i = 0; i < 28; i++) {
       const isCap = i === 0;
-      const spec = CRS_KEYS[0];
-      const a = this.spawnActor(spec, TARGET_H + (isCap ? 0.06 : 0), '');
+      const spec = CRS_KEYS[i % CRS_KEYS.length];
+      const a = this.spawnActor(spec, TARGET_H + (isCap ? 0.06 : (((i * 7) % 5) - 2) * 0.016), '');
       a.crsProps = this._makeCRSProps(a.holder, isCap);
       a.role = isCap ? 'captain' : 'crs';
       a.holder.visible = false;
@@ -239,55 +245,23 @@ export class CharacterSystem {
 
   _apply3DWardrobe() {
     const w = this.wardrobe;
-    // Sacha : M65 kaki + sac à dos réaliste (on retire le sac à dos procédural, on garde le masque anti-gaz géré par maskOn)
-    const pa = this.player;
-    if (pa && pa.dress && pa.dress.group) {
-      const mask = pa.dress.mask;
-      pa.dress.group.clear();
-      pa.dress.group.add(mask);
-      w.dressActor(pa, [['Torso_M65', 0x4b5238], ['Back_Rucksack', 0x2b3038]]);
-    }
-    // Manifestants proches : tenues variées (dont 4 tenues gilet jaune fluo à bandes réfléchissantes)
-    this.allSlots.forEach((a, i) => {
-      if (i === 0) {
-        // Camille : manteau camel, foulard crème, sac de coursier
-        w.dressActor(a, [['Torso_Coat', 0x8f7352], ['Neck_Scarf', 0xd8d0c2], ['Back_Rucksack', 0x3d3a36]]);
-        return;
-      }
-      if (i === 1) {
-        // Le Grand René : caban marine épais, bonnet sombre
-        w.dressActor(a, [['Torso_Caban', 0x222c3d], ['Head_Beanie', 0x1f232c], ['Neck_Scarf', 0x7d262b]]);
-        return;
-      }
-      const outfit = CIVIL_OUTFITS[(i + 3) % CIVIL_OUTFITS.length];
-      const specs = [];
-      if (outfit.torso) specs.push(outfit.torso);
-      if (outfit.head) specs.push(outfit.head);
-      if (outfit.neck) specs.push(outfit.neck);
-      if (outfit.ruck) specs.push(['Back_Rucksack', 0x3f4a34]);
-      w.dressActor(a, specs);
-    });
-    // CRS : gilet pare-balles skinné + casque à visière, bouclier et matraque détaillés dans les groupes suivis par sync()
+    // Vêtements natifs Rocketbox texturés (plus de coques unies ni sacs à dos cubiques sur les civils).
+    // On conserve uniquement les équipements CRS 3D (casque à visière, bouclier, matraque) et le masque anti-gaz existant.
     this.crsSlots.forEach((slot, idx) => {
-      w.dressActor(slot, [['CRS_ArmorVest']]);
       const cp = slot.crsProps;
       if (!cp) return;
-      const capHex = idx === 0 ? 0x253c6b : null;
       const h = w.staticMeshCentered('CRS_Helmet', 0.27, 0.088, -0.008);
       if (h) {
-        // vider le casque sphère procédural mais conserver helmetGroup pour le positionnement sur headBone
         cp.helmetGroup.clear();
         cp.helmetGroup.add(h);
       }
       const sh = w.staticMeshCentered('CRS_Shield', 1.16, 0, 0.015);
       if (sh) {
-        // garder l'étiquette CRS au-dessus du polycarbonate réaliste
         cp.shield.clear();
         cp.shield.add(sh);
       }
       const bt = w.staticMeshCentered('CRS_Baton', 0.56, -0.07, 0, true);
       if (bt) {
-        // aligner le bâton le long de l'axe local Y (même orientation que l'ancienne matraque cylindrique)
         cp.baton.clear();
         cp.baton.add(bt);
         cp.baton.rotation.set(-0.22, 0, 0);
@@ -366,7 +340,8 @@ export class CharacterSystem {
     holder.add(blob);
     const dress = this._makeCivilDress(holder, dressKind || '');
     const meshes = []; av.scene.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-    const actor = { av, holder, bodyPivot, bones, headBone, leftHand, rightHand, animator, animMap: this.animCache[spec], animName: '', dress, gender, h: targetH, _meshes: meshes, _fallT: 0, _lastDownState: false };
+    this._spawnSeq = (this._spawnSeq || 0) + 1;
+    const actor = { av, holder, bodyPivot, bones, headBone, leftHand, rightHand, animator, animMap: this.animCache[spec], animName: '', dress, gender, h: targetH, tsFactor: 0.86 + ((this._spawnSeq * 7) % 13) * 0.022, _meshes: meshes, _fallT: 0, _lastDownState: false };
     actor._phase = Math.random();
     return actor;
   }
@@ -378,7 +353,7 @@ export class CharacterSystem {
       const prev = actor.animName;
       actor.animName = name;
       if (prev !== name) {
-        actor.animator.play(actor.animMap[name], { fade: 0.22, timeScale: ts });
+        actor.animator.play(actor.animMap[name], { fade: 0.22, timeScale: ts * (actor.tsFactor || 1) });
       }
       const acts = actor.animator.playing ? actor.animator.playing() : [];
       for (const act of acts) {
@@ -388,7 +363,7 @@ export class CharacterSystem {
           actor._phased.add(clip.uuid);
           act.time = (actor._phase * clip.duration) % (clip.duration || 1);
         }
-        if (act.isRunning()) act.timeScale = ts;
+        if (act.isRunning()) act.timeScale = ts * (actor.tsFactor || 1);
       }
     } catch (e) {}
   }
@@ -419,13 +394,12 @@ export class CharacterSystem {
     this._flagUniforms = { uFlagTime: { value: 0 } };
     const fc = document.createElement('canvas'); fc.width = 256; fc.height = 160;
     const fg = fc.getContext('2d');
-    fg.fillStyle = '#a3241f'; fg.fillRect(0, 0, 256, 160);
-    fg.fillStyle = 'rgba(255,255,255,0.04)'; for (let y = 0; y < 160; y += 4) fg.fillRect(0, y, 256, 1);
-    fg.fillStyle = '#f2efe9'; fg.beginPath(); fg.arc(112, 80, 46, 0, Math.PI * 2); fg.fill();
-    fg.fillStyle = '#181818';
-    fg.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 === 0 ? 31 : 13, a = -Math.PI / 2 + i * Math.PI / 5; const px = 112 + Math.cos(a) * r, py = 80 + Math.sin(a) * r; if (i === 0) fg.moveTo(px, py); else fg.lineTo(px, py); }
-    fg.closePath(); fg.fill();
-    fg.fillStyle = '#d8b13b'; fg.fillRect(6, 0, 8, 160);
+    const grad = fg.createLinearGradient(0, 0, 0, 160); grad.addColorStop(0, '#b82d24'); grad.addColorStop(1, '#9a211b');
+    fg.fillStyle = grad; fg.fillRect(0, 0, 256, 160);
+    fg.fillStyle = 'rgba(255,224,210,0.045)'; for (let y = 0; y < 160; y += 3) fg.fillRect(0, y, 256, 1);
+    fg.fillStyle = 'rgba(55,8,6,0.045)'; for (let x = 0; x < 256; x += 3) fg.fillRect(x, 0, 1, 160);
+    fg.fillStyle = 'rgba(82,15,11,0.32)'; fg.fillRect(0, 0, 7, 160);
+    fg.fillStyle = 'rgba(255,205,190,0.12)'; fg.fillRect(9, 3, 240, 2); fg.fillRect(9, 155, 240, 2);
     const fTex = new THREE.CanvasTexture(fc); fTex.colorSpace = THREE.SRGBColorSpace;
     const flagMat = new THREE.MeshStandardMaterial({ map: fTex, side: THREE.DoubleSide, roughness: 0.9, metalness: 0.0 });
     flagMat.onBeforeCompile = (sh) => {
@@ -719,6 +693,12 @@ export class CharacterSystem {
       if (!isDown) slot._fallT = 0; else slot._fallT += dt;
       const dpA = sim.dialoguePose && sim.dialoguePose.allies && sim.dialoguePose.allies[i];
       let baseAnim = isDown ? 'idle' : (a.anim === 'wave' || a.anim === 'throw' ? 'wave' : a.speed > 0.5 ? 'walk' : (a.anim === 'talk' ? 'talk' : 'idle'));
+      if (!isDown && a.speed <= 0.5 && !(dpA && dpA.until > time)) {
+        // Vie de foule à l'arrêt : certains manifestants s'exclament ou discutent plutôt que tous bras ballants
+        const mod = (i + Math.floor(time * 0.35)) % 9;
+        if (mod === 0 || mod === 4) baseAnim = 'wave';
+        else if (mod === 2 || mod === 5 || mod === 7) baseAnim = 'talk';
+      }
       if (dpA && dpA.until > time && a.speed < 0.65 && !isDown) {
         slot.holder.rotation.y = dpA.yaw;
         baseAnim = dpA.anim || 'listen';
@@ -849,8 +829,9 @@ export class CharacterSystem {
       const lx = Math.cos(a.yaw) * -0.26, lz = -Math.sin(a.yaw) * -0.26;
       const px = a.x + lx, pz = a.z + lz, gy = this.simGroundY(a.x, a.z);
       d.position.set(px, gy, pz);
-      d.rotation.set(0, a.yaw + Math.sin(time * 1.8 + i) * 0.14, 0.06);
-      d.scale.setScalar(1); d.updateMatrix();
+      const hMul = 0.88 + ((i * 17) % 7) * 0.038;
+      d.rotation.set(0.03 * ((i % 3) - 1), a.yaw + Math.sin(time * 1.4 + i * 2.1) * 0.19, 0.04 + ((i * 7) % 5) * 0.028);
+      d.scale.setScalar(hMul); d.updateMatrix();
       this.flagPoles.setMatrixAt(i, d.matrix);
       // Tissu en haut de hampe
       d.position.set(px, gy, pz); d.updateMatrix();

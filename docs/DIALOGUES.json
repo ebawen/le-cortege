@@ -6,7 +6,7 @@
       "speaker": "Sacha",
       "text": "On lâche rien !",
       "audio": "audio/voices/sacha_01.mp3",
-      "duration": 1.28,
+      "duration": 1.068,
       "context": "Cri de Sacha quand le cortège tient ou progresse."
     },
     {
@@ -15,7 +15,7 @@
       "speaker": "Sacha",
       "text": "Restez groupés !",
       "audio": "audio/voices/sacha_02.mp3",
-      "duration": 1.2,
+      "duration": 1.254,
       "context": "Sacha rameute les manifestants quand Solidarité baisse."
     },
     {
@@ -24,7 +24,7 @@
       "speaker": "Sacha",
       "text": "Gaz ! Gaz ! Couvrez-vous !",
       "audio": "audio/voices/sacha_03.mp3",
-      "duration": 2.16,
+      "duration": 1.718,
       "context": "Déclenchement d’une zone de gaz lacrymogène proche."
     },
     {
@@ -33,7 +33,7 @@
       "speaker": "Sacha",
       "text": "Ils reculent ! Avancez !",
       "audio": "audio/voices/sacha_04.mp3",
-      "duration": 2.08,
+      "duration": 1.672,
       "context": "Les CRS passent en phase de repli."
     },
     {
@@ -42,7 +42,7 @@
       "speaker": "Sacha",
       "text": "Aidez-le ! Il est blessé !",
       "audio": "audio/voices/sacha_05.mp3",
-      "duration": 2.0,
+      "duration": 1.533,
       "context": "Un manifestant blessé apparaît près du joueur."
     },
     {
@@ -51,7 +51,7 @@
       "speaker": "Sacha",
       "text": "La rue est à nous !",
       "audio": "audio/voices/sacha_06.mp3",
-      "duration": 1.52,
+      "duration": 1.3,
       "context": "Objectif de niveau accompli ou grande victoire de cortège."
     },
     {
@@ -60,7 +60,7 @@
       "speaker": "Sacha",
       "text": "Putain, ils chargent !",
       "audio": "audio/voices/sacha_07.mp3",
-      "duration": 1.92,
+      "duration": 1.486,
       "context": "Phase de charge des CRS."
     },
     {
@@ -69,7 +69,7 @@
       "speaker": "Sacha",
       "text": "Tenez la barricade !",
       "audio": "audio/voices/sacha_08.mp3",
-      "duration": 1.44,
+      "duration": 1.347,
       "context": "Barricade construite ou tenue sous pression."
     },
     {
@@ -78,7 +78,7 @@
       "speaker": "Sacha",
       "text": "On rentre à la préfecture !",
       "audio": "audio/voices/sacha_09.mp3",
-      "duration": 1.52,
+      "duration": 1.579,
       "context": "Arrivée du niveau 5 vers la Préfecture."
     },
     {
@@ -87,7 +87,7 @@
       "speaker": "Sacha",
       "text": "Personne ne reste derrière ! On avance ensemble !",
       "audio": "audio/voices/sacha_10.mp3",
-      "duration": 2.96,
+      "duration": 2.461,
       "context": "Cri de ralliement Espace réussi au QTE."
     },
     {
@@ -96,7 +96,7 @@
       "speaker": "Camille",
       "text": "Sacha, calme-toi. On négocie.",
       "audio": "audio/voices/camille_01.mp3",
-      "duration": 2.96,
+      "duration": 2.136,
       "context": "Camille intervient quand Violence monte fort."
     },
     {
@@ -105,7 +105,7 @@
       "speaker": "Camille",
       "text": "On ne casse pas. On bloque.",
       "audio": "audio/voices/camille_02.mp3",
-      "duration": 2.4,
+      "duration": 1.579,
       "context": "Réaction de Camille à un lancer de projectile."
     },
     {
@@ -114,7 +114,7 @@
       "speaker": "Camille",
       "text": "Les gars, restez en tête de cortège.",
       "audio": "audio/voices/camille_03.mp3",
-      "duration": 2.4,
+      "duration": 2.415,
       "context": "Camille encourage l’encadrement en tête."
     },
     {
@@ -123,7 +123,7 @@
       "speaker": "Camille",
       "text": "Ça suffit ! On rentre.",
       "audio": "audio/voices/camille_04.mp3",
-      "duration": 1.76,
+      "duration": 1.625,
       "context": "Camille somme de disperser quand Cortège est critique."
     },
     {
@@ -132,7 +132,7 @@
       "speaker": "Camille",
       "text": "On a obtenu le tracé. Ne le gâchez pas.",
       "audio": "audio/voices/camille_05.mp3",
-      "duration": 2.88,
+      "duration": 2.833,
       "context": "Rappel de tracé sur Grande Rue ou Pont Battant."
     },
     {
@@ -141,7 +141,7 @@
       "speaker": "Camille",
       "text": "Vous êtes en train de perdre la rue.",
       "audio": "audio/voices/camille_06.mp3",
-      "duration": 2.08,
+      "duration": 2.09,
       "context": "Alerte de Camille quand Cortège passe sous 35."
     },
     {
@@ -789,7 +789,7 @@
       "speaker": "Camille",
       "text": "Résultat : tout le monde parle de lui et de ses palmiers. La mairie a réussi son effet Streisand, version Riviera.",
       "audio": "audio/voices_live/palm_03_4.mp3",
-      "duration": 10.16
+      "duration": 8.081
     },
     {
       "id": "palm_04_1",
@@ -821,7 +821,7 @@
       "speaker": "Sacha",
       "text": "Si ces palmiers en pot sont le symbole de la dépense, on va faire mieux que de les laisser sur le pont : on les déplace devant l'hôtel de ville !",
       "audio": "audio/voices_live/palm_05_1.mp3",
-      "duration": 6.48
+      "duration": 7.477
     },
     {
       "id": "palm_05_2",
@@ -893,7 +893,7 @@
       "speaker": "Camille",
       "text": "C'est pas que les arbres qui comptent. C'est qui décide de l'argent public, et qui ose poser la question sur le pont sans se faire embarquer.",
       "audio": "audio/voices_live/palm_07_3.mp3",
-      "duration": 10.08
+      "duration": 7.895
     },
     {
       "id": "palm_08_1",
@@ -949,7 +949,7 @@
       "speaker": "Sacha",
       "text": "Reinforcement à droite, on remonte le flux ! On tient la chaîne humaine, personne ne se fait couper du groupe.",
       "audio": "audio/voices_live/marche_01_4.mp3",
-      "duration": 5.2
+      "duration": 5.526
     },
     {
       "id": "marche_02_1",
@@ -965,7 +965,7 @@
       "speaker": "Camille",
       "text": "On envoie deux porte-parole, pas pour signer quoi que ce soit, pour poser nos exigences. Le reste du cortège reste visible dehors.",
       "audio": "audio/voices_live/marche_02_2.mp3",
-      "duration": 11.84
+      "duration": 7.848
     },
     {
       "id": "marche_02_3",
@@ -1021,7 +1021,7 @@
       "speaker": "Camille",
       "text": "Les Ponts Jumeaux sont plus larges, mais il y a un cordon de CRS qui remonte de la rive gauche. Éclaireur va vérifier.",
       "audio": "audio/voices_live/marche_04_2.mp3",
-      "duration": 10.0
+      "duration": 7.105
     },
     {
       "id": "marche_04_3",
@@ -1109,7 +1109,7 @@
       "speaker": "Camille",
       "text": "Rétrogradez de deux mètres sur la gauche, là il y a un passage dégagé entre les barrières. On passe par là.",
       "audio": "audio/voices_live/crs_01_4.mp3",
-      "duration": 7.92
+      "duration": 6.362
     },
     {
       "id": "crs_02_1",
@@ -1165,7 +1165,7 @@
       "speaker": "Sacha",
       "text": "Regardez les visières. Gardez les distances, serrez pas les copains devant. Leur chef nous observe.",
       "audio": "audio/voices_live/crs_04_3.mp3",
-      "duration": 6.64
+      "duration": 6.594
     },
     {
       "id": "crs_05_1",
@@ -1213,7 +1213,7 @@
       "speaker": "Sacha",
       "text": "Qui a de l'eau ? Donnez de l'eau à la fille au gilet jaune, elle voit plus rien ! On la sort ensemble !",
       "audio": "audio/voices_live/gaz_01_4.mp3",
-      "duration": 4.56
+      "duration": 5.619
     },
     {
       "id": "gaz_02_1",
@@ -1293,7 +1293,7 @@
       "speaker": "Sacha",
       "text": "On ralentit tout le cortège ici. Personne passe par-dessus lui, on le protège et on avance doucement après.",
       "audio": "audio/voices_live/blesse_01_4.mp3",
-      "duration": 7.04
+      "duration": 5.851
     },
     {
       "id": "blesse_02_1",
@@ -1317,7 +1317,7 @@
       "speaker": "Camille",
       "text": "Le cortège s'arrête cinq minutes. C'est ça la solidarité : on ne laisse personne derrière.",
       "audio": "audio/voices_live/blesse_02_3.mp3",
-      "duration": 8.08
+      "duration": 5.573
     },
     {
       "id": "ville_01_1",
@@ -1397,7 +1397,7 @@
       "speaker": "Camille",
       "text": "Si on arrive devant la Préfecture, on se regroupe sur l'esplanade sans toucher aux grilles.",
       "audio": "audio/voices_live/ville_04_1.mp3",
-      "duration": 6.56
+      "duration": 5.201
     },
     {
       "id": "ville_04_2",
@@ -1421,7 +1421,7 @@
       "speaker": "Sacha",
       "text": "Ça y est, on est devant l'hôtel de ville ! Placez les palmiers au centre du parvis, bien alignés avec la porte !",
       "audio": "audio/voices_live/hotel_01_1.mp3",
-      "duration": 6.16
+      "duration": 6.409
     },
     {
       "id": "hotel_01_2",
@@ -1461,7 +1461,7 @@
       "speaker": "Camille",
       "text": "Une provocation, Madame le Maire ? Ce sont des pots de fleurs à vous, déposés devant votre porte. On vous les rend.",
       "audio": "audio/voices_live/hotel_02_2.mp3",
-      "duration": 8.16
+      "duration": 6.409
     },
     {
       "id": "hotel_02_3",

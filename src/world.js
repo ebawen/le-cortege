@@ -106,7 +106,7 @@ export class World {
       this.scene.background = new THREE.Color(0x9fb3c8);
       if (!this.hdriDome) {
         this.hdriDome = new THREE.Mesh(new THREE.SphereGeometry(2100, 48, 24), new THREE.MeshBasicMaterial({ map: hdri, side: THREE.BackSide, fog: false, depthWrite: false }));
-        this.hdriDome.material.color.setScalar(0.42);
+        this.hdriDome.material.color.setScalar(0.86);
         this.hdriDome.renderOrder = -50; this.hdriDome.frustumCulled = false;
         this.scene.add(this.hdriDome);
       }
@@ -230,6 +230,26 @@ export class World {
       console.warn('[world] city_kit.glb indisponible, repli procédural:', e);
       this.kitScene = null;
     }
+    // Vrais modèles de voitures PBR (textures WebP, vernis carrosserie, jantes alu, vitres teintées)
+    this.pbrCars = {};
+    try {
+      const carLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const carSpecs = [
+        ['sedan', 'models/cars/car_sedan.glb', 4.55],
+        ['suv', 'models/cars/car_suv.glb', 4.65],
+        ['van', 'models/cars/car_van.glb', 4.95],
+        ['police', 'models/cars/car_police.glb', 4.8],
+      ];
+      await Promise.all(carSpecs.map(async ([key, url, len]) => {
+        try {
+          const g = await new Promise((res, rej) => carLoader.load(url, res, undefined, rej));
+          const root = (g.scenes && g.scenes[0]) || g.scene;
+          const parts = this._pbrCarParts(root, len);
+          if (parts && parts.length) this.pbrCars[key] = parts;
+        } catch (e) { console.warn('[world] voiture PBR indisponible:', key, e); }
+      }));
+      console.info('[world] voitures PBR prêtes:', Object.keys(this.pbrCars).join(','));
+    } catch (e) { console.warn('[world] erreur chargement voitures PBR:', e); }
     const root = gltf.scene || gltf.scenes[0];
     const meshes = [];
     root.traverse(o => { if (o.isMesh) meshes.push(o); });
@@ -814,6 +834,97 @@ export class World {
     this.incidentMarker = grp;
   }
 
+  _pbrCarParts(root, targetLen) {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const sz = box.getSize(new THREE.Vector3());
+    const ctr = box.getCenter(new THREE.Vector3());
+    const longAxisIsZ = sz.z >= sz.x;
+    const maxDim = longAxisIsZ ? sz.z : sz.x;
+    if (!maxDim || maxDim < 0.1) return null;
+    const s = targetLen / maxDim;
+    const norm = new THREE.Matrix4()
+      .multiply(new THREE.Matrix4().makeScale(s, s, s))
+      .multiply(new THREE.Matrix4().makeRotationY(longAxisIsZ ? Math.PI / 2 : 0))
+      .multiply(new THREE.Matrix4().makeTranslation(-ctr.x, -box.min.y, -ctr.z));
+    const parts = [];
+    const matCache = new Map();
+    root.traverse(m => {
+      if (!m.isMesh) return;
+      let mat = m.material;
+      if (Array.isArray(mat)) mat = mat[0];
+      if (!mat) return;
+      const isPaint = /car_paint|carbodypaint/i.test(mat.name || '');
+      const isGlass = /glass|window/i.test(mat.name || '') || (mat.transmission && mat.transmission > 0);
+      if (!matCache.has(mat.uuid)) {
+        let c = mat.clone();
+        if (isGlass) {
+          c.transmission = 0; c.transparent = false; c.opacity = 1;
+          c.color.set(0x0b1018); c.roughness = 0.05; c.metalness = 0.9; c.envMapIntensity = 1.6;
+        } else if (isPaint) {
+          c = new THREE.MeshPhysicalMaterial({
+            name: mat.name, map: c.map || null, color: (c.color ? c.color.clone() : new THREE.Color(0xffffff)),
+            metalness: 0.45, roughness: 0.28, clearcoat: 0.85, clearcoatRoughness: 0.14, envMapIntensity: 1.35,
+          });
+        } else {
+          c.envMapIntensity = 1.15;
+          if (c.roughness !== undefined) c.roughness = Math.min(c.roughness, 0.45);
+        }
+        matCache.set(mat.uuid, c);
+      }
+      parts.push({ geo: m.geometry, mat: matCache.get(mat.uuid), rel: new THREE.Matrix4().multiplyMatrices(norm, m.matrixWorld), isPaint });
+    });
+    return parts.length ? parts : null;
+  }
+
+  _placePbrCars(spots, d) {
+    if (!this.pbrCars || Object.keys(this.pbrCars).length === 0) return false;
+    const chosen = spots.slice(0, 40);
+    const order = ['sedan', 'suv', 'van', 'sedan', 'suv', 'sedan', 'van', 'suv'];
+    const palette = [0xd4d7dc, 0x8c9198, 0x2c313a, 0x1c1e22, 0x223752, 0x4d5e74, 0x582326, 0xe8e4da, 0x6d747e, 0x3c485a]
+      .map(h => new THREE.Color(h));
+    const byKind = {};
+    this.carObstacles = [];
+    chosen.forEach((sp, i) => {
+      let kind = order[i % order.length];
+      if (!this.pbrCars[kind]) kind = Object.keys(this.pbrCars)[0];
+      byKind[kind] = byKind[kind] || { parts: this.pbrCars[kind], mats: [], colors: [] };
+      const gy = this.nav.groundY(sp.x, sp.z);
+      d.position.set(sp.x, gy, sp.z); d.rotation.set(0, sp.ang, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+      byKind[kind].mats.push(d.matrix.clone());
+      byKind[kind].colors.push(palette[(i * 7 + (kind === 'van' ? 0 : 3)) % palette.length]);
+      const isVan = kind === 'van';
+      this.carObstacles.push({ x: sp.x, z: sp.z, hw: isVan ? 2.42 : 2.24, hl: isVan ? 1.05 : 0.92, ang: sp.ang });
+    });
+    for (const k of Object.keys(byKind)) {
+      this._instParts(byKind[k].parts, byKind[k].mats, byKind[k].colors);
+    }
+    // Ombres de contact douces sous les voitures (un seul draw call) pour un ancrage au sol réaliste même à l'ombre d'un immeuble
+    if (!this._carContactMat) {
+      const cc = document.createElement('canvas'); cc.width = 256; cc.height = 128;
+      const cg = cc.getContext('2d');
+      cg.save(); cg.translate(128, 64); cg.scale(1, 0.5);
+      const grd = cg.createRadialGradient(0, 0, 8, 0, 0, 124);
+      grd.addColorStop(0, 'rgba(6,7,10,0.78)'); grd.addColorStop(0.62, 'rgba(6,7,10,0.5)'); grd.addColorStop(1, 'rgba(6,7,10,0)');
+      cg.fillStyle = grd; cg.beginPath(); cg.arc(0, 0, 124, 0, Math.PI * 2); cg.fill(); cg.restore();
+      const ct = new THREE.CanvasTexture(cc);
+      this._carContactMat = new THREE.MeshBasicMaterial({ map: ct, transparent: true, depthWrite: false, opacity: 0.78, polygonOffset: true, polygonOffsetFactor: -2 });
+      this._carContactGeo = new THREE.PlaneGeometry(5.6, 2.5); this._carContactGeo.rotateX(-Math.PI / 2);
+    }
+    const imShadow = new THREE.InstancedMesh(this._carContactGeo, this._carContactMat, chosen.length);
+    chosen.forEach((sp, i) => {
+      const gy = this.nav.groundY(sp.x, sp.z);
+      // Décalage léger dans le sens de l'ombre du soleil (+x, -z)
+      d.position.set(sp.x + 0.55, gy + 0.035, sp.z - 0.32); d.rotation.set(0, sp.ang - 0.3, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+      imShadow.setMatrixAt(i, d.matrix);
+    });
+    imShadow.instanceMatrix.needsUpdate = true; imShadow.frustumCulled = false;
+    imShadow.renderOrder = 1;
+    this.scene.add(imShadow);
+    console.info('[world] voitures PBR instanciées:', chosen.length, Object.entries(byKind).map(([k, v]) => k + ':' + v.mats.length).join(' '));
+    return chosen.length > 0;
+  }
+
   _buildParkedCars() {
     const d = new THREE.Object3D();
     const bodyShape = new THREE.Shape();
@@ -908,6 +1019,7 @@ export class World {
     ];
     const carCols = [0x343a40, 0xb8bdc3, 0xe3e1dc, 0x1e2c44, 0x5e1d1d, 0x1a1c1f, 0x6e7378, 0x2d4739, 0x8a8d90];
     this.carObstacles = [];
+    if (this._placePbrCars(spots, d)) return;
     if (this.kitScene && carModels.some(m => m.parts)) {
       let gIdx = 0;
       for (const cm of carModels) {
@@ -1081,15 +1193,15 @@ export class World {
     if (this.envTex) {
       this.scene.background = new THREE.Color(0x9fb3c8);
       if (this.hdriDome) this.hdriDome.visible = true;
-      const envPreset = { 1: [0.88, 1.05, 0.42, 2.7], 2: [0.75, 0.88, 0.38, 1.8], 3: [0.86, 1.02, 0.42, 2.3], 4: [0.8, 0.95, 0.38, 2.3], 5: [0.75, 0.9, 0.36, 2.0] }[n] || [0.85, 1.0, 0.4, 2.6];
+      const envPreset = { 1: [0.9, 0.46, 0.42, 4.1], 2: [0.75, 0.42, 0.40, 3.0], 3: [0.88, 0.45, 0.42, 3.7], 4: [0.85, 0.42, 0.40, 3.6], 5: [0.78, 0.42, 0.40, 3.3] }[n] || [0.88, 0.46, 0.42, 4.0];
       this.scene.backgroundIntensity = envPreset[0];
       this.scene.environmentIntensity = envPreset[1];
       if (this.skyDome) this.skyDome.visible = false;
       if (this.horizonRing) this.horizonRing.visible = false;
-      this.scene.fog.color.setHex(p.fog); this.scene.fog.density = p.fogD * 0.82;
+      this.scene.fog.color.setHex(p.fog); this.scene.fog.density = p.fogD * 0.58;
       this.sun.color.setHex(p.sunC); this.sun.intensity = envPreset[3];
       this.hemi.intensity = envPreset[2];
-      this._sunOff = new THREE.Vector3(...p.sunOff);
+      this._sunOff = new THREE.Vector3(p.sunOff[0] * 0.86, p.sunOff[1] * 0.68, p.sunOff[2] * 0.86);
       return;
     }
     if (!this.skyDome) {
@@ -1182,7 +1294,8 @@ export class World {
     if (sim.player) {
       const sp = sim.player, sgy = this.nav.groundY(sp.x, sp.z);
       this.sun.target.position.set(sp.x, sgy, sp.z);
-      this.sun.position.set(sp.x - 30, sgy + 68, sp.z + 18);
+      this.sun.position.set(sp.x - 38, sgy + 31, sp.z + 24);
+      this.sun.target.updateMatrixWorld();
       this.sun.target.updateMatrixWorld();
     }
 

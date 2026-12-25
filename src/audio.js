@@ -30,6 +30,15 @@ export class AudioManager {
     this.music = new Audio();
     this.music.loop = true;
     this.music.volume = 0.2;
+    this.musicUrgent = new Audio();
+    this.musicUrgent.loop = true;
+    this.musicUrgent.volume = 0;
+    this.crowdBed = new Audio();
+    this.crowdBed.loop = true;
+    this.crowdBed.volume = 0;
+    this._urgentTarget = 0;
+    this._urgentRatio = 0;
+    this._crowdBedTarget = 0;
     this.chant = new Audio();
     this.chant.loop = false;
     this.chant.volume = 0.34;
@@ -81,6 +90,11 @@ export class AudioManager {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC && !this._ctx) this._ctx = new AC();
       if (this._ctx && this._ctx.state === 'suspended') this._ctx.resume().catch(() => {});
+    } catch (e) {}
+    try {
+      for (const el of [this.music, this.musicUrgent, this.crowdBed]) {
+        if (el && el.src && el.paused) el.play().catch(() => {});
+      }
     } catch (e) {}
     if (!this.voiceEl.paused) return;
   }
@@ -381,13 +395,22 @@ export class AudioManager {
   update(dt) {
     const activeVoice = !!(this.current || this.queue.length || this.convActive);
     const mScale = this.muted ? 0 : 1;
-    const baseMus = (this.chantActive ? 0.11 : 0.21) * this.volumes.music * this.volumes.master;
-    const baseChant = 0.34 * this.volumes.music * this.volumes.master;
+    const safeVol = (v, fallback) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : (fallback || 0));
+    const baseMus = (this.chantActive ? 0.11 : 0.26) * (1 - 0.55 * (Number.isFinite(this._urgentRatio) ? this._urgentRatio : 0)) * this.volumes.music * this.volumes.master;
+    const baseChant = 0.30 * this.volumes.music * this.volumes.master;
     const d = activeVoice ? 0.28 : 1.0; // musique et chant baissent à 28 % sous une voix ou la file
-    const tMus = baseMus * d * mScale, tChant = baseChant * d * mScale;
+    const tMus = safeVol(baseMus * d * mScale, 0), tChant = safeVol(baseChant * d * mScale, 0);
     const k = Math.min(1, (dt || 0.016) * 5);
-    this.music.volume += (tMus - this.music.volume) * k;
-    this.chant.volume += (tChant - this.chant.volume) * k;
+    this.music.volume = safeVol(this.music.volume + (tMus - safeVol(this.music.volume, 0.2)) * k, 0.2);
+    this.chant.volume = safeVol(this.chant.volume + (tChant - safeVol(this.chant.volume, 0)) * k, 0);
+    if (this.musicUrgent) {
+      const tU = safeVol((this._urgentTarget || 0) * d * mScale, 0);
+      this.musicUrgent.volume = safeVol(this.musicUrgent.volume + (tU - safeVol(this.musicUrgent.volume, 0)) * k, 0);
+    }
+    if (this.crowdBed) {
+      const tC = safeVol((this._crowdBedTarget || 0) * this.volumes.sfx * this.volumes.master * mScale * (activeVoice ? 0.55 : 1), 0);
+      this.crowdBed.volume = safeVol(this.crowdBed.volume + (tC - safeVol(this.crowdBed.volume, 0)) * k, 0);
+    }
   }
 
   speakCooldown(id, minGapSec = 20, opts = {}) {
@@ -405,24 +428,40 @@ export class AudioManager {
   sfx(name, vol = 1, dist = 0) {
     const now = performance.now();
     const last = this.lastSfxAt.get(name) || 0;
-    if (now - last < 450) return; // anti-rafale du même effet
+    const cd = name === 'matraque' ? 210 : name === 'poubelle' ? 250 : 420;
+    if (now - last < cd) return; // anti-rafale du même effet
     this.lastSfxAt.set(name, now);
     const pool = this.sfxPools.get(name) || [];
     let a = pool.find(x => x.paused || x.ended);
     if (!a) {
-      if (pool.length >= 2) return; // 2 instances max par effet sonore
+      const maxPool = (name === 'matraque' || name === 'poubelle' || name === 'mortier' || name === 'charge_crs') ? 4 : 2;
+      if (pool.length >= maxPool) return; // instances limitées par effet sonore
       a = new Audio(this.url('audio/sfx/' + name + '.mp3'));
       pool.push(a);
       this.sfxPools.set(name, pool);
     }
     const atten = Math.max(0.15, 1 - (dist || 0) / 65);
     a.volume = Math.max(0, Math.min(0.75, vol * atten * this.volumes.sfx * this.volumes.master * (this.muted ? 0 : 1)));
+    a.playbackRate = (name === 'matraque' || name === 'poubelle') ? (0.9 + Math.random() * 0.2) : 1.0;
     try { a.currentTime = 0; } catch (e) {}
     a.play().catch(() => {});
   }
 
   playLevelMusic(n) {
-    const file = `audio/music/niveau${n}.mp3`;
+    // Bande originale instrumentale dédiée pour les niveaux de marche (1-4), fin spécifique conservée (5)
+    const file = n === 5 ? 'audio/music/niveau5.mp3' : 'audio/music/bo_marche_urbaine.mp3';
+    // Précharger la nappe d'urgence en sourdine (volume piloté par updateDanger/update) pour qu'elle soit prête instantanément
+    if (this.musicUrgent && !this.musicUrgent.src) {
+      this.musicUrgent.src = this.url('audio/music/bo_encerclement_urgence.mp3');
+      this.musicUrgent.loop = true;
+      this.musicUrgent.play().catch(() => {});
+    }
+    if (this.crowdBed && !this.crowdBed.src) {
+      this.crowdBed.src = this.url('audio/sfx/foule_tendue.mp3');
+      this.crowdBed.loop = true;
+      this.crowdBed.play().catch(() => {});
+    }
+    this._urgentRatio = this._urgentRatio || 0;
     if (this.currentLevelMusic !== file) {
       this.currentLevelMusic = file;
       this.music.src = this.url(file);
@@ -538,6 +577,15 @@ export class AudioManager {
 
   // Appelé à chaque frame du jeu : joue uniquement en mode play non pausé, non fini, sans choix modal ouvert
   updateDanger(dt, sim, active = true) {
+    if (!active || !sim) {
+      this._urgentTarget = 0; this._urgentRatio = 0; this._crowdBedTarget = 0;
+    } else {
+      const uMode = computeDanger(sim).mode;
+      const urg = uMode === 'crit' ? 1 : uMode === 'danger' ? 0.65 : 0;
+      this._urgentTarget = 0.34 * urg * this.volumes.music;
+      this._urgentRatio = urg;
+      this._crowdBedTarget = 0.08;
+    }
     if (!this._ctx || this._ctx.state !== 'running') return;
     if (!active || !sim) {
       // En pause/menu/modale : coupure nette des prochains battements sans rejouer le sting au retour
@@ -578,6 +626,7 @@ export class AudioManager {
       this._dangerWarnHold = 0;
       if (mode === 'danger' && prevMode !== 'danger' && prevMode !== 'crit') {
         if (g > 0) this._playDangerSting();
+        try { this.sfx('charge_crs', 0.5, 4); } catch (e) {}
         this._dangerNextBeat = 0.35;
       }
       if (mode === 'crit' && prevMode !== 'crit' && prevMode !== 'danger') {
@@ -601,6 +650,9 @@ export class AudioManager {
 
   stopMusic() {
     try { this.music.pause(); } catch (e) {}
+    if (this.musicUrgent) { try { this.musicUrgent.pause(); } catch (e) {} this.musicUrgent.src = ''; this.musicUrgent.load(); }
+    if (this.crowdBed) { try { this.crowdBed.pause(); } catch (e) {} }
+    this._urgentTarget = 0; this._urgentRatio = 0; this._crowdBedTarget = 0;
     this._cutChant();
     this.currentLevelMusic = '';
   }

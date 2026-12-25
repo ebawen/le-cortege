@@ -766,4 +766,5 @@ class GameApp {
   }
 }
 
-new GameApp();
+const __appInstance = new GameApp();
+if (typeof window !== 'undefined' && /(?:\?|&)e2e=1/.test(location.search)) { window.THREE = THREE; window.__GAME_APP = __appInstance; }

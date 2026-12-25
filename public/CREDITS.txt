@@ -1,0 +1,22 @@
+La Boucle : Le Cortège — Crédits des contenus tiers
+
+- Personnages 3D : Microsoft Rocketbox
+  Source : https://github.com/microsoft/Microsoft-Rocketbox
+  Licence : MIT License (Copyright (c) Microsoft Corporation)
+
+- Géométries des véhicules (Sedan, SUV, PoliceCar) : iR Engine Basic Assets
+  Source : https://github.com/ir-engine/ir-engine-assets-basic
+  Licence : CPAL-1.0 (Common Public Attribution License 1.0)
+  Texte intégral de la licence CPAL-1.0 : https://spdx.org/licenses/CPAL-1.0.html
+  Modifications effectuées : conversion des matériaux specular-glossiness vers Principled BSDF
+  (Metallic-Roughness) PBR, suppression de l'extension KHR_materials_pbrSpecularGlossiness,
+  ajustement des vitres et optimisation géométrique (dissolve coplanaire).
+
+- Fourgons (modèle van) : AskAlice/threejs-worldgen (assets glb véhicules)
+  Licence du dépôt : Apache-2.0 (vérifié via l'API GitHub, https://github.com/AskAlice/threejs-worldgen)
+- Avatars Rocketbox niveau mid : bibliothèque officielle ch-bas/rocketbox-threejs (MIT),
+  dérivés des personnages Microsoft Rocketbox (MIT).
+
+- Musiques originales instrumentales additionnelles (bo_marche_urbaine, bo_encerclement_urgence)
+  et bruitages additionnels (matraque_reel, charge_crs, foule_tendue) :
+  générés via ElevenLabs Music et Sound Generation pour La Boucle : Le Cortège.
